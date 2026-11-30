@@ -40,6 +40,8 @@ namespace GameDamageCalculator.Services.BattleEngine
         //   _readySince[(아군PartyIndex, 스킬)] = 그 스킬이 마지막 시전 후 쿨 0에 도달한 경과초(준비완료시각).
         //   double.PositiveInfinity = 아직 쿨 중(준비 전). 시전 전 한번도 안 쓴 스킬은 dict에 없음 = 0초부터 준비.
         private bool _recordFeasibility;
+        // 파티 전원의 직업군(Character.Type) — 패시브 편성 조건(RequiresPartyClass) 판정용. 전투 초기화 때 채운다.
+        private List<string> _partyTypes;
         // [누수 계측] config.RecordLeak=true(시도 재생)일 때만 non-null — 점수/전투 불변. SiegeLeakLedger.cs 참고.
         private SiegeLeakRecorder _leak;
         private readonly Dictionary<(int Idx, SkillType Skill), double> _readySince = new();
@@ -156,6 +158,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             };
             for (int i = 0; i < config.AllyParty.Count; i++)
                 state.AllyStates.Add(_baseSim.InitializeCharacterState(tempConfig, config.AllyParty[i], i));
+            _partyTypes = config.AllyParty.Select(p => p?.Character?.Type).ToList();
             ApplyInitialPassiveStacks(state);   // 전투 시작 추가 중첩 (쥬다스: 자신 제외 아군 만능형 수만큼 물공 중첩)
             // DamageWeight는 Simulate의 2-패스에서 설정 (스카우팅 누적딜 기반). 스카우팅 패스에선 0(raw-atk 타게팅).
 
@@ -2211,6 +2214,8 @@ namespace GameDamageCalculator.Services.BattleEngine
             if (lvl?.Effects != null) list.AddRange(lvl.Effects);
             var tr = passive.GetTranscendBonus(ally.Source.TranscendLevel);
             if (tr?.Effects != null) list.AddRange(tr.Effects);
+            // 편성 조건이 붙은 효과(바엘 실타래·파이 무효화: "○○형 3명 이상 편성 시")는 조건 미충족이면 없는 것으로 본다.
+            if (_partyTypes != null) list.RemoveAll(e => !e.PartyConditionMet(_partyTypes));
             return list;
         }
 
@@ -3108,6 +3113,9 @@ namespace GameDamageCalculator.Services.BattleEngine
                     _ => false,
                 };
                 if (!matches) continue;
+                // 편성 조건(바엘 실타래 "마법형 3명 이상 편성 시") — 파티(자신 포함)의 해당 직업군 수가 모자라면 미발동.
+                if (!string.IsNullOrEmpty(effect.RequiresPartyClass)
+                    && !effect.PartyConditionMet(state.AllyStates.Select(x => x.Source.Character.Type))) continue;
 
                 // 트리거 판정: 스킬 즉시 1회, 평타는 TriggerCount회마다 1회. 카운터는 평타에만, 라운드별 리셋.
                 if (!isSkill)

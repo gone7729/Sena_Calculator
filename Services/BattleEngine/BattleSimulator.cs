@@ -194,7 +194,8 @@ namespace GameDamageCalculator.Services.BattleEngine
                                   ?? new List<PersistentEffect>())
                 {
                     if (e.Type == PersistentEffectType.DamageNullification && e.ApplyMode == ApplyMode.Immediate
-                        && e.DamageNullification != null)
+                        && e.DamageNullification != null
+                        && e.PartyConditionMet(config?.AllyParty?.Select(p => p?.Character?.Type)))   // 편성 조건(파이: 공격형 3명 이상)
                     {
                         charState.NullifyHitsRemaining = e.DamageNullification.HitCount;
                         charState.NullifyTurnsRemaining = e.DamageNullification.Duration;

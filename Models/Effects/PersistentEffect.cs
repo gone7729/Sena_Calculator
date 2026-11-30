@@ -38,6 +38,18 @@ namespace GameDamageCalculator.Models.Effects
         public int Duration { get; set; }                       // 부여 효과 지속 턴 (트리거 디버프/버프, 0이면 무기한)
         // 전투 시작 시 추가 중첩 = 자신 제외 아군 중 이 직업군(Character.Type) 수 (쥬다스 "아군 만능형 영웅 숫자만큼 추가 중첩")
         public string InitialStacksPerAllyClass { get; set; }
+        // 편성 조건: 이 직업군(Character.Type) 영웅이 파티에 N명 이상(자신 포함)일 때만 발동 (바엘 실타래 "마법형 3명 이상 편성 시")
+        public string RequiresPartyClass { get; set; }
+        public int RequiresPartyClassCount { get; set; }
+        /// <summary>편성 조건 충족 여부 — partyTypes = 파티 전원의 Character.Type (자신 포함).</summary>
+        public bool PartyConditionMet(System.Collections.Generic.IEnumerable<string> partyTypes)
+        {
+            if (string.IsNullOrEmpty(RequiresPartyClass)) return true;
+            if (partyTypes == null) return false;
+            int n = 0;
+            foreach (var t in partyTypes) if (t == RequiresPartyClass) n++;
+            return n >= RequiresPartyClassCount;
+        }
 
         // === 버프/디버프 스탯 (Type = Buff 또는 Debuff일 때) ===
         public BuffSet Buff { get; set; }

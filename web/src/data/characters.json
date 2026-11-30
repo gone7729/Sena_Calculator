@@ -1673,7 +1673,7 @@
         {
           "target": "적군",
           "items": [
-            "공격 시 물리받피증 3%, 취약 4%[상시]"
+            "공격 시 물리받피증 4%[상시]"
           ]
         }
       ],
@@ -6900,6 +6900,12 @@
       },
       "effectGroups": [
         {
+          "target": "아군",
+          "items": [
+            "침묵 면역[2턴]"
+          ]
+        },
+        {
           "target": "본인",
           "items": [
             "물리받피감 35% 증가[상시]"
@@ -8248,7 +8254,7 @@
     "type": "공격형",
     "attackType": "Physical",
     "transcendType": "AtkCri",
-    "hasAwakening": false,
+    "hasAwakening": true,
     "baseStats": {
       "atk": 1500,
       "def": 571,
@@ -8280,18 +8286,37 @@
       "wekDmg": 130
     },
     "passive": {
-      "name": "솟구치는 불꽃",
+      "name": "영원한 불꽃",
       "maxStacks": 1,
       "buffTiers": {
-        "base": {},
-        "enhanced": {},
-        "transcend": {}
+        "base": {
+          "armPen": 10,
+          "effHit": 40
+        },
+        "enhanced": {
+          "armPen": 10,
+          "effHit": 40
+        },
+        "transcend": {
+          "wek": 100,
+          "armPen": 10,
+          "effHit": 40
+        }
       },
       "effectGroups": [
         {
+          "target": "아군",
+          "items": [
+            "방어무시 10% 증가[상시]"
+          ]
+        },
+        {
           "target": "본인",
           "items": [
-            "사망 시 부활"
+            "약점확률 100% 증가[상시]",
+            "모든 피해 무효화[피격 3회]",
+            "사망 시 부활",
+            "부활 시 모든 피해 무효화[피격 3회](전투당 1회)"
           ]
         },
         {
@@ -8302,8 +8327,9 @@
         }
       ],
       "effectTiers": {
-        "base": "[상시] 모든 적군 물리 취약 17%. 사망 시 생명력 80%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴]. [화상] 상태 대상 공격 시 물리 공격력 70% 추가 피해",
-        "enhanced": "[상시] 모든 적군 물리 취약 20%. 사망 시 생명력 100%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴]. [화상] 상태 대상 공격 시 물리 공격력 70% 추가 피해"
+        "base": "[모든 적군] 물리 취약 17%[상시]. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 사망 시 생명력 80%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴](미모델) + 부활 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), [화상] 상태 대상 공격 시 물리 70% 추가 피해, 효과 적용 확률 26%·효과 적중 40% 증가[상시]",
+        "enhanced": "강화: 물리 취약 20%, 부활 시 생명력 100%. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 부활 시 물리 공격력 135% 보호막[3턴](미모델) + 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), [화상] 상태 대상 공격 시 물리 70% 추가 피해, 효과 적용 확률 26%·효과 적중 40% 증가[상시]",
+        "awaken": "각성: [모든 적군] 물리 취약 20%[상시]. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 사망 시 생명력 100%로 부활(전투당 1회) + 부활 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시) + 부활 발동 시 각성 게이지 증가 180(미모델), 효과 적용 확률 26%·효과 적중 49% 증가[상시]"
       }
     },
     "skills": [
@@ -8326,7 +8352,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8339,7 +8365,7 @@
             "effects": [
               "화상(35%)[2턴]"
             ],
-            "effect": "적군 3명 화상 [35%] [2턴]"
+            "effect": "적군 3명 화상 [35%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
           },
           "enhanced": {
             "cooldown": 0,
@@ -8355,7 +8381,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8368,7 +8394,7 @@
             "effects": [
               "화상(35%)[2턴]"
             ],
-            "effect": "적군 3명 화상 [35%] [2턴]"
+            "effect": "적군 3명 화상 [35%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
           },
           "transcend": {
             "cooldown": 0,
@@ -8384,7 +8410,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8397,6 +8423,35 @@
             "effects": [
               "화상(35%)[2턴]"
             ]
+          },
+          "awaken": {
+            "cooldown": 0,
+            "target": 1,
+            "atk": 1,
+            "ratio": 130,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 70,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [
+              "화상(40%)[2턴]"
+            ],
+            "effect": "각성: 물리 130% 1회, 대상 [화상] 상태 시 물리 70% 추가 피해. 적군 3명 홍염 [40%] [2턴] (홍염: 매 턴 시전자 공격력 120%, 화상으로 간주)"
           }
         }
       },
@@ -8420,7 +8475,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8433,7 +8488,7 @@
             "effects": [
               "화상(60%)[2턴]"
             ],
-            "effect": "모든 적군, 각 공격마다 화상 [60%] [2턴]"
+            "effect": "모든 적군, 각 공격마다 화상 [60%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
           },
           "enhanced": {
             "cooldown": 104,
@@ -8449,7 +8504,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8463,7 +8518,7 @@
               "화상(70%)[2턴]",
               "방깎 29%[3턴]"
             ],
-            "effect": "모든 적군, 각 공격마다 화상 [70%] [2턴], 방어력 감소 29% [100%] [3턴]"
+            "effect": "모든 적군, 각 공격마다 화상 [70%] [2턴], 방어력 감소 29% [100%] [3턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
           },
           "transcend": {
             "cooldown": 104,
@@ -8479,7 +8534,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8493,6 +8548,36 @@
               "화상(70%)[2턴]",
               "방깎 29%[3턴]"
             ]
+          },
+          "awaken": {
+            "cooldown": 104,
+            "target": 5,
+            "atk": 2,
+            "ratio": 75,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 35,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [
+              "화상(70%)[2턴]",
+              "방깎 29%[3턴]"
+            ],
+            "effect": "각성: 모든 적군, 각 공격마다 홍염 [70%] [2턴], 물리 75% 2회, 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 피해, 방어력 감소 29% [100%] [3턴]"
           }
         }
       },
@@ -8515,7 +8600,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8523,13 +8608,13 @@
             "healDmgRatio": 0,
             "healDefRatio": 0,
             "fixedDamage": 0,
-            "penetrate": false,
+            "penetrate": true,
             "bonus": {},
             "effects": [
               "버프해제(100%) 3개",
               "화상[3턴]"
             ],
-            "effect": "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 대상 최대 생명력 20% 비례 피해(시전자 공격력 300% 제한), 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용). 주 대상 동일열 적군: 화상 [60%] [2턴], 물리 공격력 120% + 대상 최대 생명력 14% 비례 피해(시전자 공격력 150% 제한)"
+            "effect": "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 물리 340% + 대상 최대 생명력 20% 1회 관통 피해(생명력 비례분 시전자 공격력 300% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용), 직접 피해로 적군 처치 시 [염룡의 연주] 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 화상 [60%] [2턴], 물리 125% + 대상 최대 생명력 14% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
           },
           "enhanced": {
             "cooldown": 90,
@@ -8545,7 +8630,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8553,13 +8638,13 @@
             "healDmgRatio": 0,
             "healDefRatio": 0,
             "fixedDamage": 0,
-            "penetrate": false,
+            "penetrate": true,
             "bonus": {},
             "effects": [
               "버프해제(100%) 3개",
               "화상[3턴]"
             ],
-            "effect": "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 대상 최대 생명력 26% 비례 피해(시전자 공격력 300% 제한), 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용). 주 대상 동일열 적군: 화상 [60%] [2턴], 물리 공격력 120% + 대상 최대 생명력 14% 비례 피해(시전자 공격력 150% 제한)"
+            "effect": "강화: 물리 410% + 대상 최대 생명력 26%. 단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 1회 관통 피해(생명력 비례분 시전자 공격력 300% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형, 직접 피해로 적군 처치 시 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 화상 [60%] [2턴], 물리 125% + 대상 최대 생명력 14% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
           },
           "transcend": {
             "cooldown": 90,
@@ -8575,7 +8660,7 @@
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
-            "condExtraDmg": 0,
+            "condExtraDmg": 70,
             "condDmgBonus": 0,
             "condExtraDmgSelfHp": 0,
             "healAtkRatio": 0,
@@ -8583,13 +8668,144 @@
             "healDmgRatio": 0,
             "healDefRatio": 0,
             "fixedDamage": 0,
-            "penetrate": false,
+            "penetrate": true,
             "bonus": {},
             "effects": [
               "버프해제(100%) 3개",
               "화상[3턴]"
             ],
-            "effect": "처형 대상 동일열 전체로 확장"
+            "effect": "처형 조건 생명력 30%, 처형 대상 동일 열 전체로 확장"
+          },
+          "awaken": {
+            "cooldown": 90,
+            "target": 1,
+            "atk": 1,
+            "ratio": 410,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 26,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 450,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 70,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [
+              "버프해제(100%) 3개",
+              "화상[3턴]"
+            ],
+            "effect": "각성: 단일 적군 버프 해제 3개, 홍염 [100%] [3턴], 물리 410% + 대상 최대 생명력 26% 1회 관통 피해(생명력 비례분 시전자 공격력 450% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형, 직접 피해로 적군 처치 시 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 홍염 [60%] [2턴], 물리 150% + 대상 최대 생명력 18% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
+          }
+        }
+      },
+      {
+        "id": 4,
+        "name": "홍염의 대지",
+        "skillType": "Awaken",
+        "enhanceAdds": "방어무시 65% 증가",
+        "tiers": {
+          "base": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 90,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 9,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 100,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 50,
+            "condRatioBonus": 0,
+            "condExtraDmg": 35,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [
+              "버프해제(100%) 2개",
+              "화상[2턴]"
+            ],
+            "effect": "각성기[각성 게이지 미확인]: 모든 적군 버프 해제 2개, 각 공격마다 홍염 [100%] [2턴], 물리 90% + 대상 최대 생명력 9% 2회 관통 피해(생명력 비례분 시전자 공격력 100% 제한, 대상 현재 생명력 비례 최대 50% 피해량 증가), 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 관통 피해"
+          },
+          "enhanced": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 90,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 9,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 100,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 50,
+            "condRatioBonus": 0,
+            "condExtraDmg": 35,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {
+              "armPen": 65
+            },
+            "effects": [
+              "버프해제(100%) 2개",
+              "화상[2턴]"
+            ],
+            "effect": "각성기 강화[각성 게이지 미확인]: 방어 무시 65% 추가. 모든 적군 버프 해제 2개, 각 공격마다 홍염 [100%] [2턴], 물리 90% + 대상 최대 생명력 9% 2회 관통 피해(생명력 비례분 시전자 공격력 100% 제한, 대상 현재 생명력 비례 최대 50% 피해량 증가), 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 관통 피해"
+          },
+          "transcend": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 90,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 9,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 100,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 50,
+            "condRatioBonus": 0,
+            "condExtraDmg": 35,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {
+              "armPen": 65
+            },
+            "effects": [
+              "버프해제(100%) 2개",
+              "화상[2턴]"
+            ]
           }
         }
       }
@@ -8597,7 +8813,8 @@
     "tags": [
       "받물피증",
       "방깎",
-      "화상"
+      "화상",
+      "효적증"
     ],
     "mainUsages": []
   },
@@ -13938,22 +14155,29 @@
       "name": "신의 저울",
       "maxStacks": 1,
       "buffTiers": {
-        "base": {},
-        "enhanced": {},
-        "transcend": {}
+        "base": {
+          "effRes": 49
+        },
+        "enhanced": {
+          "effRes": 49
+        },
+        "transcend": {
+          "effRes": 49
+        }
       },
       "effectGroups": [
         {
           "target": "본인",
           "items": [
-            "모든 피해 무효화[피격 2회]",
+            "모든 피해 무효화[피격 3회]",
+            "효과저항 49% 증가[상시]",
             "사망 시 부활"
           ]
         },
         {
           "target": "적군",
           "items": [
-            "협공(25%) 공격력 50% + 최대 생명력 9%"
+            "협공(25%) 공격력 50% + 최대 생명력 10%"
           ]
         }
       ],
@@ -13975,9 +14199,9 @@
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
-            "targetMaxHpRatio": 0,
+            "targetMaxHpRatio": 7,
             "targetCurrentHpRatio": 0,
-            "atkCap": 0,
+            "atkCap": 150,
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
@@ -14002,9 +14226,9 @@
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
-            "targetMaxHpRatio": 0,
+            "targetMaxHpRatio": 8,
             "targetCurrentHpRatio": 0,
-            "atkCap": 0,
+            "atkCap": 150,
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
@@ -14029,9 +14253,9 @@
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
-            "targetMaxHpRatio": 0,
+            "targetMaxHpRatio": 8,
             "targetCurrentHpRatio": 0,
-            "atkCap": 0,
+            "atkCap": 150,
             "lostHpBonusMax": 0,
             "currentHpBonusMax": 0,
             "condRatioBonus": 0,
@@ -14151,7 +14375,7 @@
             "cooldown": 96,
             "target": 5,
             "atk": 2,
-            "ratio": 70,
+            "ratio": 75,
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
@@ -14180,7 +14404,7 @@
             "cooldown": 96,
             "target": 5,
             "atk": 2,
-            "ratio": 80,
+            "ratio": 87,
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
@@ -14209,7 +14433,7 @@
             "cooldown": 96,
             "target": 5,
             "atk": 2,
-            "ratio": 80,
+            "ratio": 87,
             "hpRatio": 0,
             "defRatio": 0,
             "spdRatio": 0,
@@ -14238,7 +14462,8 @@
     ],
     "tags": [
       "방깎",
-      "영멸"
+      "영멸",
+      "효저증"
     ],
     "mainUsages": []
   },
@@ -17880,8 +18105,8 @@
         }
       ],
       "effectTiers": {
-        "base": "수정룡(깡 방어/생명), 부활 80%, [마력결속-4명] 행동제어 면역[3턴], [마력결속-5명] 마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴]",
-        "enhanced": "수정룡(깡 방어/생명), 부활 100%, [마력결속-4명] 행동제어 면역[3턴], [마력결속-5명] 마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴]"
+        "base": "수정룡(깡 방어/생명), 부활 80%, 모든 적군 마법 취약 17%, [마법형 3명 이상 편성 시] 행동 제어 면역[3턴]·생명력 고정[2턴]·마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴], 반격[38%][상시](반격 시 적군 2명 마법 30% + 방어력 35% 1회 + 수정 결정), 모든 아군 받는 보호막량 22% 증가[상시] (2026-11-27 패치 — 조건 3/4/5명 → 3명 통일, 생명력 고정·반격·받는 보호막량 추가. 모두 미모델)",
+        "enhanced": "수정룡(깡 방어/생명), 부활 100%, 모든 적군 마법 취약 20%, [마법형 3명 이상 편성 시] 행동 제어 면역[3턴]·생명력 고정[2턴]·마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴], 반격[38%][상시](반격 시 적군 2명 마법 30% + 방어력 35% 1회 + 수정 결정), 모든 아군 받는 보호막량 22% 증가[상시] (2026-11-27 패치 — 조건 3/4/5명 → 3명 통일, 생명력 고정·반격·받는 보호막량 추가. 모두 미모델)"
       }
     },
     "skills": [
@@ -17917,7 +18142,7 @@
             "effects": [
               "수정 결정(30%)"
             ],
-            "effect": "[마력 결속-3명] 수정 결정 [피격 6회]"
+            "effect": "수정 결정 [피격 6회] (마법형 3명 이상 편성 시)"
           },
           "enhanced": {
             "cooldown": 0,
@@ -17946,7 +18171,7 @@
             "effects": [
               "수정 결정(35%)"
             ],
-            "effect": "[마력 결속-3명] 수정 결정 [피격 6회]"
+            "effect": "수정 결정 [피격 6회] (마법형 3명 이상 편성 시)"
           },
           "transcend": {
             "cooldown": 0,
@@ -18012,7 +18237,7 @@
               "수정 결정(50%)",
               "수정 공명"
             ],
-            "effect": "[마력 결속-3명] 수정 결정 [피격6회], 수정 공명 [피격 4회 감소]"
+            "effect": "수정 결정 [피격 6회] (마법형 3명 이상 편성 시), 수정 공명 [피격 4회 감소] (2초월: 5회 감소)"
           },
           "enhanced": {
             "cooldown": 100,
@@ -18042,7 +18267,7 @@
               "수정 결정(65%)",
               "수정 공명"
             ],
-            "effect": "[마력 결속-3명] 수정 결정 [피격6회], 수정 공명 [피격 4회 감소]"
+            "effect": "수정 결정 [피격 6회] (마법형 3명 이상 편성 시), 수정 공명 [피격 4회 감소] (2초월: 5회 감소)"
           },
           "transcend": {
             "cooldown": 100,
@@ -18084,7 +18309,7 @@
           "base": {
             "cooldown": 104,
             "target": 5,
-            "atk": 2,
+            "atk": 3,
             "ratio": 30,
             "hpRatio": 0,
             "defRatio": 32,
@@ -18109,12 +18334,12 @@
               "수정 결정(35%)",
               "빗나감[3턴]"
             ],
-            "effect": "빗나감 확률 증가 36% [3턴], [마력 결속-3명] 각 공격마다 수정 결정 [피격4회]"
+            "effect": "마법 30% + 방어력 32% 3회. 빗나감 확률 증가 36% [3턴], 각 공격마다 수정 결정 [피격 4회] (마법형 3명 이상 편성 시)"
           },
           "enhanced": {
             "cooldown": 104,
             "target": 5,
-            "atk": 2,
+            "atk": 3,
             "ratio": 30,
             "hpRatio": 0,
             "defRatio": 32,
@@ -18139,12 +18364,12 @@
               "수정 결정(45%)",
               "빗나감[3턴]"
             ],
-            "effect": "빗나감 확률 증가 48% [3턴], [마력 결속-3명] 각 공격마다 수정 결정 [피격4회]"
+            "effect": "마법 30% + 방어력 32% 3회. 빗나감 확률 증가 48% [3턴], 각 공격마다 수정 결정 [피격 4회] (마법형 3명 이상 편성 시)"
           },
           "transcend": {
             "cooldown": 104,
             "target": 5,
-            "atk": 2,
+            "atk": 3,
             "ratio": 30,
             "hpRatio": 0,
             "defRatio": 32,
@@ -20887,6 +21112,535 @@
       "받회감",
       "위장",
       "중독",
+      "효저깎"
+    ],
+    "mainUsages": []
+  },
+  {
+    "id": 126,
+    "name": "바엘",
+    "grade": "전설",
+    "type": "마법형",
+    "attackType": "Magic",
+    "transcendType": "AtkCri",
+    "hasAwakening": true,
+    "baseStats": {
+      "atk": 1500,
+      "def": 571,
+      "hp": 3326,
+      "spd": 29,
+      "cri": 5,
+      "criDmg": 150,
+      "wek": 0,
+      "wekDmg": 130
+    },
+    "transcend6": {
+      "atk": 2040,
+      "def": 571,
+      "hp": 3925,
+      "spd": 29,
+      "cri": 23,
+      "criDmg": 150,
+      "wek": 0,
+      "wekDmg": 130
+    },
+    "transcend12": {
+      "atk": 2220,
+      "def": 640,
+      "hp": 4324,
+      "spd": 29,
+      "cri": 23,
+      "criDmg": 150,
+      "wek": 0,
+      "wekDmg": 130
+    },
+    "passive": {
+      "name": "거미 여왕의 저주",
+      "maxStacks": 8,
+      "buffTiers": {
+        "base": {
+          "magicAtkRate": 15
+        },
+        "enhanced": {
+          "magicAtkRate": 15
+        },
+        "transcend": {
+          "magicAtkRate": 15
+        }
+      },
+      "effectGroups": [
+        {
+          "target": "아군",
+          "items": [
+            "공격력 30% 회복"
+          ]
+        },
+        {
+          "target": "본인",
+          "items": [
+            "사망 시 부활",
+            "부활 시 모든 피해 무효화[피격 3회]",
+            "적 처치 시 적 4명 사망 시 스킬 발동(공격력 80%)",
+            "공격 시 마법공격력 15% 증가[상시]"
+          ]
+        },
+        {
+          "target": "적군",
+          "items": [
+            "효과저항감소 28%[상시]"
+          ]
+        }
+      ],
+      "effectTiers": {
+        "base": "[자신] 위장[2턴](미모델), 사망 시 생명력 80%로 부활(전투당 1회), 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 3회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 28% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 80% 2회, 마비[45%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복",
+        "enhanced": "강화: [자신] 위장[2턴](미모델), 사망 시 생명력 100%로 부활(전투당 1회), 부활 시 모든 피해 무효화[피격 3회], 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 3회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 28% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 80% 2회 관통, 마비[45%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복",
+        "transcend": "6초월: 적군 4명 사망 시 [검은 밤의 탄식] 라운드당 발동 최대 횟수 2회 (미모델)",
+        "awaken": "각성: [자신] 위장[2턴](미모델), 사망 시 생명력 100%로 부활(전투당 1회), 부활 시 모든 피해 무효화[피격 4회], 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 4회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 34% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 95% 2회 관통, 마비[55%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복"
+      }
+    },
+    "skills": [
+      {
+        "id": 1,
+        "name": "기본 공격",
+        "skillType": "Normal",
+        "tiers": {
+          "base": {
+            "cooldown": 0,
+            "target": 1,
+            "atk": 1,
+            "ratio": 100,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [],
+            "effect": "단일 적군(실타래 보유 우선) 마법 100% 1회. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "enhanced": {
+            "cooldown": 0,
+            "target": 1,
+            "atk": 1,
+            "ratio": 120,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [],
+            "effect": "강화: 마법 120%. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "transcend": {
+            "cooldown": 0,
+            "target": 1,
+            "atk": 1,
+            "ratio": 120,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": []
+          },
+          "awaken": {
+            "cooldown": 0,
+            "target": 1,
+            "atk": 1,
+            "ratio": 130,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [],
+            "effect": "각성: 마법 130%. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          }
+        }
+      },
+      {
+        "id": 2,
+        "name": "은광의 여왕",
+        "skillType": "Skill1",
+        "tiers": {
+          "base": {
+            "cooldown": 96,
+            "target": 4,
+            "atk": 2,
+            "ratio": 87,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [],
+            "effect": "적군 4명 마법 87% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "enhanced": {
+            "cooldown": 96,
+            "target": 4,
+            "atk": 2,
+            "ratio": 105,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [],
+            "effect": "강화: 마법 105% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "transcend": {
+            "cooldown": 96,
+            "target": 4,
+            "atk": 2,
+            "ratio": 105,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [],
+            "effect": "해당 스킬로 적군 처치 시 100% 위력으로 최대 1회 연속 발동"
+          },
+          "awaken": {
+            "cooldown": 96,
+            "target": 4,
+            "atk": 2,
+            "ratio": 105,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [],
+            "effect": "각성: 적군 4명 마법 105% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          }
+        }
+      },
+      {
+        "id": 3,
+        "name": "검은 밤의 탄식",
+        "skillType": "Skill2",
+        "tiers": {
+          "base": {
+            "cooldown": 104,
+            "target": 5,
+            "atk": 2,
+            "ratio": 80,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [
+              "마비(45%)[2턴]"
+            ],
+            "effect": "모든 적군 마법 80% 2회, 마비[45%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "enhanced": {
+            "cooldown": 104,
+            "target": 5,
+            "atk": 2,
+            "ratio": 80,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [
+              "마비(45%)[2턴]"
+            ],
+            "effect": "강화: 관통 추가. 모든 적군 마법 80% 2회, 마비[45%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "transcend": {
+            "cooldown": 104,
+            "target": 5,
+            "atk": 2,
+            "ratio": 80,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [
+              "마비(45%)[2턴]"
+            ]
+          },
+          "awaken": {
+            "cooldown": 104,
+            "target": 5,
+            "atk": 2,
+            "ratio": 95,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": true,
+            "bonus": {},
+            "effects": [
+              "마비(55%)[2턴]"
+            ],
+            "effect": "각성: 모든 적군 마법 95% 2회 관통, 마비[55%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          }
+        }
+      },
+      {
+        "id": 4,
+        "name": "심연의 꿈잡이",
+        "skillType": "Awaken",
+        "tiers": {
+          "base": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 97,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [],
+            "effect": "각성기[각성 게이지 120]: 모든 적군 마법 97% 2회. 각 공격마다 [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "enhanced": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 107,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": [],
+            "effect": "각성기 강화[각성 게이지 120]: 모든 적군 마법 107% 2회. 각 공격마다 [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+          },
+          "transcend": {
+            "cooldown": 0,
+            "target": 5,
+            "atk": 2,
+            "ratio": 107,
+            "hpRatio": 0,
+            "defRatio": 0,
+            "spdRatio": 0,
+            "targetMaxHpRatio": 0,
+            "targetCurrentHpRatio": 0,
+            "atkCap": 0,
+            "lostHpBonusMax": 0,
+            "currentHpBonusMax": 0,
+            "condRatioBonus": 0,
+            "condExtraDmg": 0,
+            "condDmgBonus": 0,
+            "condExtraDmgSelfHp": 0,
+            "healAtkRatio": 0,
+            "healHpRatio": 0,
+            "healDmgRatio": 0,
+            "healDefRatio": 0,
+            "fixedDamage": 0,
+            "penetrate": false,
+            "bonus": {},
+            "effects": []
+          }
+        }
+      }
+    ],
+    "tags": [
+      "마공증",
+      "마비",
       "효저깎"
     ],
     "mainUsages": []
@@ -31733,7 +32487,8 @@
         {
           "target": "아군",
           "items": [
-            "치명피해 40% 증가[상시]"
+            "치명피해 40% 증가[상시]",
+            "감전 면역[2턴]"
           ]
         }
       ],
@@ -34728,6 +35483,7 @@
         {
           "target": "아군",
           "items": [
+            "마비 면역[2턴]",
             "물리받피감 22% 증가[상시]"
           ]
         }
@@ -46013,6 +46769,14 @@
         "enhanced": {},
         "transcend": {}
       },
+      "effectGroups": [
+        {
+          "target": "아군",
+          "items": [
+            "빙결 면역[2턴]"
+          ]
+        }
+      ],
       "effectTiers": {
         "base": "[모든 아군] 빙결 면역[2턴], 자신 기본공격 1회 발동 시 빙결 면역[2턴]",
         "enhanced": "[모든 아군] 빙결 면역[2턴], 자신 기본공격 1회 발동 시 빙결 면역[2턴]. 강화: [자신] 효과 적중 증가 46%[3턴]"
@@ -47579,7 +48343,8 @@
         {
           "target": "아군",
           "items": [
-            "방어력 18% 증가[상시]"
+            "방어력 18% 증가[상시]",
+            "기절 면역[2턴]"
           ]
         }
       ],
@@ -47927,7 +48692,8 @@
         {
           "target": "아군",
           "items": [
-            "방어력 18% 증가[상시]"
+            "방어력 18% 증가[상시]",
+            "침묵 면역[2턴]"
           ]
         }
       ],

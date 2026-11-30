@@ -3652,10 +3652,12 @@ namespace GameDamageCalculator.Database
             // 파이
             new Character
             {
+                // 2026-11-27 업데이트: 염룡의 연주·패시브 변경 + 각성 추가 (공지 원문). 각성 게이지는 원문에 없음.
                 Id = 19,
                 Name = "파이",
                 Grade = "전설",
                 Type = "공격형",
+                HasAwakening = true,
                 Skills = new List<Skill>
                 {
                     new Skill
@@ -3669,21 +3671,39 @@ namespace GameDamageCalculator.Database
                                 TargetCount = 1,
                                 AtkCount = 1,
                                 Ratio = 100,
+                                // 패시브: [화상] 상태인 대상 공격 시 물리 공격력 70% 추가 피해
+                                ConditionalExtraDmg = 70,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, TargetCount = 3, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 35, Duration = 2 }
                                 },
-                                Effect = "적군 3명 화상 [35%] [2턴]"
+                                Effect = "적군 3명 화상 [35%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 1,
                                 AtkCount = 1,
                                 Ratio = 130,
+                                ConditionalExtraDmg = 70,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, TargetCount = 3, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 35, Duration = 2 }
                                 },
-                                Effect = "적군 3명 화상 [35%] [2턴]"
+                                Effect = "적군 3명 화상 [35%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 1,
+                                AtkCount = 1,
+                                Ratio = 130,
+                                ConditionalExtraDmg = 70,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
+                                Effects = new List<SkillEffect>
+                                {
+                                    // 홍염: 매 턴 시전자 공격력의 120% 피해, 화상으로 간주
+                                    new SkillEffect { Target = EffectTarget.Enemy, TargetCount = 3, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 40, Duration = 2, CustomAtkRatio = 120 }
+                                },
+                                Effect = "각성: 물리 130% 1회, 대상 [화상] 상태 시 물리 70% 추가 피해. 적군 3명 홍염 [40%] [2턴] (홍염: 매 턴 시전자 공격력 120%, 화상으로 간주)"
                                 } }
                         }
                     },
@@ -3699,23 +3719,43 @@ namespace GameDamageCalculator.Database
                                 AtkCount = 2,
                                 Cooldown = 104,
                                 Ratio = 57,
+                                ConditionalExtraDmg = 70,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, PerHit = true, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 60, Duration = 2 }
                                 },
-                                Effect = "모든 적군, 각 공격마다 화상 [60%] [2턴]"
+                                Effect = "모든 적군, 각 공격마다 화상 [60%] [2턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 5,
                                 AtkCount = 2,
                                 Cooldown = 104,
                                 Ratio = 57,
+                                ConditionalExtraDmg = 70,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, PerHit = true, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 70, Duration = 2 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.Debuff, Duration = 3, Chance = 100, Debuff = new DebuffSet { Def_Reduction = 29 } }
                                 },
-                                Effect = "모든 적군, 각 공격마다 화상 [70%] [2턴], 방어력 감소 29% [100%] [3턴]"
+                                Effect = "모든 적군, 각 공격마다 화상 [70%] [2턴], 방어력 감소 29% [100%] [3턴]. (패시브) 대상 [화상] 상태 시 물리 70% 추가 피해"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Cooldown = 104,
+                                Ratio = 75,
+                                // 대상 [화상] 상태일 경우 각 공격마다 물리 35% 추가 피해 (이 시전의 홍염이 피해 前에 걸리는 분은 미반영 — 이미 걸려 있던 화상만 본다)
+                                ConditionalExtraDmg = 35,
+                                ConditionalExtraDmgPerHit = true,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, PerHit = true, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 70, Duration = 2, CustomAtkRatio = 120 },
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.Debuff, Duration = 3, Chance = 100, Debuff = new DebuffSet { Def_Reduction = 29 } }
+                                },
+                                Effect = "각성: 모든 적군, 각 공격마다 홍염 [70%] [2턴], 물리 75% 2회, 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 피해, 방어력 감소 29% [100%] [3턴]"
                                 } }
                         }
                     },
@@ -3733,12 +3773,15 @@ namespace GameDamageCalculator.Database
                                 Ratio = 340,
                                 TargetMaxHpRatio = 20,
                                 AtkCap = 300,
+                                IgnoresTurnDamageImmunity = true,
+                                // 대상 [화상] 상태일 경우 물리 70% 추가 관통 피해 — 이 스킬의 화상[100%]이 피해 前에 걸리므로 조건 없이 적용
+                                ConditionalExtraDmg = 70,
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.BuffDispel, PreDamage = true, DispelBuffCount = 3 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 100, Duration = 3 }
                                 },
-                                Effect = "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 대상 최대 생명력 20% 비례 피해(시전자 공격력 300% 제한), 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용). 주 대상 동일열 적군: 화상 [60%] [2턴], 물리 공격력 120% + 대상 최대 생명력 14% 비례 피해(시전자 공격력 150% 제한)"
+                                Effect = "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 물리 340% + 대상 최대 생명력 20% 1회 관통 피해(생명력 비례분 시전자 공격력 300% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용), 직접 피해로 적군 처치 시 [염룡의 연주] 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 화상 [60%] [2턴], 물리 125% + 대상 최대 생명력 14% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 1,
@@ -3747,54 +3790,156 @@ namespace GameDamageCalculator.Database
                                 Ratio = 410,
                                 TargetMaxHpRatio = 26,
                                 AtkCap = 300,
+                                IgnoresTurnDamageImmunity = true,
+                                ConditionalExtraDmg = 70,
                                 Effects = new List<SkillEffect>
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.BuffDispel, PreDamage = true, DispelBuffCount = 3 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 100, Duration = 3 }
                                 },
-                                Effect = "단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 대상 최대 생명력 26% 비례 피해(시전자 공격력 300% 제한), 생명력 24% 이하 적 즉시 처형(현재 생명력이 시전자 공격력 120% 초과 시 미적용). 주 대상 동일열 적군: 화상 [60%] [2턴], 물리 공격력 120% + 대상 최대 생명력 14% 비례 피해(시전자 공격력 150% 제한)"
+                                Effect = "강화: 물리 410% + 대상 최대 생명력 26%. 단일 적군: 버프 해제 3개, 화상 [100%] [3턴], 1회 관통 피해(생명력 비례분 시전자 공격력 300% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형, 직접 피해로 적군 처치 시 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 화상 [60%] [2턴], 물리 125% + 대상 최대 생명력 14% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 1,
+                                AtkCount = 1,
+                                Cooldown = 90,
+                                Ratio = 410,
+                                TargetMaxHpRatio = 26,
+                                AtkCap = 450,
+                                IgnoresTurnDamageImmunity = true,
+                                ConditionalExtraDmg = 70,
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.BuffDispel, PreDamage = true, DispelBuffCount = 3 },
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 100, Duration = 3, CustomAtkRatio = 120 }
+                                },
+                                Effect = "각성: 단일 적군 버프 해제 3개, 홍염 [100%] [3턴], 물리 410% + 대상 최대 생명력 26% 1회 관통 피해(생명력 비례분 시전자 공격력 450% 제한), 대상 [화상] 상태 시 물리 70% 추가 관통 피해, 생명력 24% 이하 적 즉시 처형, 직접 피해로 적군 처치 시 쿨타임 초기화(미모델). 주 대상 동일 열 적군(미모델): 홍염 [60%] [2턴], 물리 150% + 대상 최대 생명력 18% 1회 관통 피해(시전자 공격력 150% 제한), [화상] 상태 시 물리 70% 추가 관통 피해"
                                 } }
                         },
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
                         {
-                            { 2, new SkillTranscend { Effect = "처형 조건 생명력 30%" }},
-                            { 6, new SkillTranscend { Effect = "처형 대상 동일열 전체로 확장" } }
+                            { 2, new SkillTranscend { Effect = "처형 조건 생명력 30%, 처형 대상 동일 열 전체로 확장" }}
+                        }
+                    },
+                    new Skill
+                    {
+                        Id = 4,
+                        Name = "홍염의 대지",
+                        SkillType = SkillType.Awaken,
+                        LevelData = new Dictionary<int, SkillLevelData>
+                        {
+                            { 0, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Ratio = 90,
+                                TargetMaxHpRatio = 9,
+                                AtkCap = 100,
+                                CurrentHpBonusDmgMax = 50,
+                                IgnoresTurnDamageImmunity = true,
+                                ConditionalExtraDmg = 35,
+                                ConditionalExtraDmgPerHit = true,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.BuffDispel, PreDamage = true, DispelBuffCount = 2 },
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, PerHit = true, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 100, Duration = 2, CustomAtkRatio = 120 }
+                                },
+                                Effect = "각성기[각성 게이지 미확인]: 모든 적군 버프 해제 2개, 각 공격마다 홍염 [100%] [2턴], 물리 90% + 대상 최대 생명력 9% 2회 관통 피해(생명력 비례분 시전자 공격력 100% 제한, 대상 현재 생명력 비례 최대 50% 피해량 증가), 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 관통 피해"
+                                } },
+                            { 1, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Ratio = 90,
+                                TargetMaxHpRatio = 9,
+                                AtkCap = 100,
+                                CurrentHpBonusDmgMax = 50,
+                                IgnoresTurnDamageImmunity = true,
+                                Bonus = new BuffSet { Arm_Pen = 65 },
+                                ConditionalExtraDmg = 35,
+                                ConditionalExtraDmgPerHit = true,
+                                Condition = new SkillCondition { Type = SkillConditionType.TargetHasStatus, Status = StatusEffectType.Burn, Desc = "대상 [화상] 상태" },
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.BuffDispel, PreDamage = true, DispelBuffCount = 2 },
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, PerHit = true, StatusType = StatusEffectType.Burn, Stacks = 1, Chance = 100, Duration = 2, CustomAtkRatio = 120 }
+                                },
+                                Effect = "각성기 강화[각성 게이지 미확인]: 방어 무시 65% 추가. 모든 적군 버프 해제 2개, 각 공격마다 홍염 [100%] [2턴], 물리 90% + 대상 최대 생명력 9% 2회 관통 피해(생명력 비례분 시전자 공격력 100% 제한, 대상 현재 생명력 비례 최대 50% 피해량 증가), 대상 [화상] 상태 시 각 공격마다 물리 35% 추가 관통 피해"
+                                } }
                         }
                     }
                 },
                 Passive = new Passive
                 {
-                    Name = "솟구치는 불꽃",
+                    Name = "영원한 불꽃",
                     LevelData = new Dictionary<int, PassiveLevelData>
                     {
                         { 0, new PassiveLevelData {
+                            // 효과 적용 확률 26% 증가 [상시]
+                            FlatBonus = new BaseStatSet { Eff_Acc = 26 },
                             Effects = new List<PersistentEffect>
                             {
-                                // 모든 적군 물리 취약 [상시] 17%
+                                // 모든 적군 물리 취약 17% [상시]
                                 new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Phys_Dmg_Taken_Increase = 17 } },
+                                // 모든 아군 방어 무시 효율 증가 10% [상시] (모든 피해가 대상의 방어력을 10% 무시 — Arm_Pen 가산으로 근사)
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Arm_Pen = 10 } },
+                                // 자신 효과 적중 40% 증가 [상시]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Eff_Hit = 40 } },
+                                // 전투 시작 시 아군에 공격형 3명 이상 → 모든 피해 무효화 [피격 3회]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
                                 // 사망 시 생명력 80%로 부활 (전투당 1회)
-                                new PersistentEffect {
-                                    Target = EffectTarget.Self,
-                                    Type = PersistentEffectType.Revival,
-                                    ApplyMode = ApplyMode.Triggered,
-                                    TriggerCondition = TriggerCondition.SelfDeath,
-                                    Revival = new Revival { ReviveHpPercent = 80, OncePerBattle = true } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 80, OncePerBattle = true } },
+                                // 자신 부활 시 모든 피해 무효화 [피격 3회] (전투당 1회, 공격형 3명 이상 편성 시)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, OncePerBattle = true, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } }
                             },
-                            Effect = "[상시] 모든 적군 물리 취약 17%. 사망 시 생명력 80%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴]. [화상] 상태 대상 공격 시 물리 공격력 70% 추가 피해"
+                            Effect = "[모든 적군] 물리 취약 17%[상시]. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 사망 시 생명력 80%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴](미모델) + 부활 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), [화상] 상태 대상 공격 시 물리 70% 추가 피해, 효과 적용 확률 26%·효과 적중 40% 증가[상시]"
                         }},
                         { 1, new PassiveLevelData {
+                            FlatBonus = new BaseStatSet { Eff_Acc = 26 },
                             Effects = new List<PersistentEffect>
                             {
-                                // 강화: 물리 취약 20%, 부활 시 생명력 100%
+                                // 모든 적군 물리 취약 20% [상시]
                                 new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Phys_Dmg_Taken_Increase = 20 } },
-                                new PersistentEffect {
-                                    Target = EffectTarget.Self,
-                                    Type = PersistentEffectType.Revival,
-                                    ApplyMode = ApplyMode.Triggered,
-                                    TriggerCondition = TriggerCondition.SelfDeath,
-                                    Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } }
+                                // 모든 아군 방어 무시 효율 증가 10% [상시] (모든 피해가 대상의 방어력을 10% 무시 — Arm_Pen 가산으로 근사)
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Arm_Pen = 10 } },
+                                // 자신 효과 적중 40% 증가 [상시]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Eff_Hit = 40 } },
+                                // 전투 시작 시 아군에 공격형 3명 이상 → 모든 피해 무효화 [피격 3회]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
+                                // 사망 시 생명력 100%로 부활 (전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } },
+                                // 자신 부활 시 모든 피해 무효화 [피격 3회] (전투당 1회, 공격형 3명 이상 편성 시)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, OncePerBattle = true, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } }
                             },
-                            Effect = "[상시] 모든 적군 물리 취약 20%. 사망 시 생명력 100%로 부활(전투당 1회) + 부활 시 물리 공격력 135% 보호막[3턴]. [화상] 상태 대상 공격 시 물리 공격력 70% 추가 피해"
+                            Effect = "강화: 물리 취약 20%, 부활 시 생명력 100%. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 부활 시 물리 공격력 135% 보호막[3턴](미모델) + 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), [화상] 상태 대상 공격 시 물리 70% 추가 피해, 효과 적용 확률 26%·효과 적중 40% 증가[상시]"
+                        }},
+                        { 2, new PassiveLevelData {
+                            FlatBonus = new BaseStatSet { Eff_Acc = 26 },
+                            Effects = new List<PersistentEffect>
+                            {
+                                // 모든 적군 물리 취약 20% [상시]
+                                new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Phys_Dmg_Taken_Increase = 20 } },
+                                // 모든 아군 방어 무시 효율 증가 10% [상시] (모든 피해가 대상의 방어력을 10% 무시 — Arm_Pen 가산으로 근사)
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Arm_Pen = 10 } },
+                                // 자신 효과 적중 49% 증가 [상시]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Eff_Hit = 49 } },
+                                // 전투 시작 시 아군에 공격형 3명 이상 → 모든 피해 무효화 [피격 3회]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
+                                // 사망 시 생명력 100%로 부활 (전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } },
+                                // 자신 부활 시 모든 피해 무효화 [피격 3회] (전투당 1회, 공격형 3명 이상 편성 시)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, OncePerBattle = true, RequiresPartyClass = "공격형", RequiresPartyClassCount = 3, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } }
+                            },
+                            Effect = "각성: [모든 적군] 물리 취약 20%[상시]. [모든 아군] 방어 무시 효율 증가 10%[상시]. [자신] 전투 시작 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시), 아군·적군 사망 시 무효화 [피격 1회] 증가(최대 6회, 미모델), 사망 시 생명력 100%로 부활(전투당 1회) + 부활 시 모든 피해 무효화[피격 3회](공격형 3명 이상 편성 시) + 부활 발동 시 각성 게이지 증가 180(미모델), 효과 적용 확률 26%·효과 적중 49% 증가[상시]"
+                        }}
+                    },
+                    TranscendBonuses = new Dictionary<int, PassiveTranscend>
+                    {
+                        { 6, new PassiveTranscend {
+                            Effects = new List<PersistentEffect>
+                            {
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Wek = 100 } }
+                            },
+                            Effect = "6초월: 약점 공격 확률 증가 100%[상시]"
                         }}
                     }
                 },
@@ -7663,7 +7808,7 @@ namespace GameDamageCalculator.Database
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 30 }
                                 },
-                                Effect = "[마력 결속-3명] 수정 결정 [피격 6회]"
+                                Effect = "수정 결정 [피격 6회] (마법형 3명 이상 편성 시)"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 2,
@@ -7674,7 +7819,7 @@ namespace GameDamageCalculator.Database
                                 {
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 35 }
                                 },
-                                Effect = "[마력 결속-3명] 수정 결정 [피격 6회]"
+                                Effect = "수정 결정 [피격 6회] (마법형 3명 이상 편성 시)"
                                 } }
                         },
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
@@ -7705,7 +7850,7 @@ namespace GameDamageCalculator.Database
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 50 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.CrystalResonance, Stacks = 1, Chance = 100 }
                                 },
-                                Effect = "[마력 결속-3명] 수정 결정 [피격6회], 수정 공명 [피격 4회 감소]"
+                                Effect = "수정 결정 [피격 6회] (마법형 3명 이상 편성 시), 수정 공명 [피격 4회 감소] (2초월: 5회 감소)"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 5,
@@ -7718,7 +7863,7 @@ namespace GameDamageCalculator.Database
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 65 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.CrystalResonance, Stacks = 1, Chance = 100 }
                                 },
-                                Effect = "[마력 결속-3명] 수정 결정 [피격6회], 수정 공명 [피격 4회 감소]"
+                                Effect = "수정 결정 [피격 6회] (마법형 3명 이상 편성 시), 수정 공명 [피격 4회 감소] (2초월: 5회 감소)"
                                 } }
                         },
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
@@ -7740,7 +7885,7 @@ namespace GameDamageCalculator.Database
                         {
                             { 0, new SkillLevelData {
                                 TargetCount = 5,
-                                AtkCount = 2,
+                                AtkCount = 3,   // 2026-11-27 패치: 2회 → 3회
                                 Cooldown = 104,
                                 Ratio = 30,
                                 DefRatio = 32,
@@ -7749,11 +7894,11 @@ namespace GameDamageCalculator.Database
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 35 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Miss, Stacks = 1, Chance = 100, Duration = 3 }
                                 },
-                                Effect = "빗나감 확률 증가 36% [3턴], [마력 결속-3명] 각 공격마다 수정 결정 [피격4회]"
+                                Effect = "마법 30% + 방어력 32% 3회. 빗나감 확률 증가 36% [3턴], 각 공격마다 수정 결정 [피격 4회] (마법형 3명 이상 편성 시)"
                                 } },
                             { 1, new SkillLevelData {
                                 TargetCount = 5,
-                                AtkCount = 2,
+                                AtkCount = 3,   // 2026-11-27 패치: 2회 → 3회
                                 Cooldown = 104,
                                 Ratio = 30,
                                 DefRatio = 32,
@@ -7762,7 +7907,7 @@ namespace GameDamageCalculator.Database
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Crystal, Stacks = 1, Chance = 45 },
                                     new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Miss, Stacks = 1, Chance = 100, Duration = 3 }
                                 },
-                                Effect = "빗나감 확률 증가 48% [3턴], [마력 결속-3명] 각 공격마다 수정 결정 [피격4회]"
+                                Effect = "마법 30% + 방어력 32% 3회. 빗나감 확률 증가 48% [3턴], 각 공격마다 수정 결정 [피격 4회] (마법형 3명 이상 편성 시)"
                                 } }
                         },
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
@@ -7792,7 +7937,7 @@ namespace GameDamageCalculator.Database
                                 // 사망 시 생명력 80%로 부활 (전투당 1회)
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 80, OncePerBattle = true } }
                             },
-                            Effect = "수정룡(깡 방어/생명), 부활 80%, [마력결속-4명] 행동제어 면역[3턴], [마력결속-5명] 마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴]"
+                            Effect = "수정룡(깡 방어/생명), 부활 80%, 모든 적군 마법 취약 17%, [마법형 3명 이상 편성 시] 행동 제어 면역[3턴]·생명력 고정[2턴]·마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴], 반격[38%][상시](반격 시 적군 2명 마법 30% + 방어력 35% 1회 + 수정 결정), 모든 아군 받는 보호막량 22% 증가[상시] (2026-11-27 패치 — 조건 3/4/5명 → 3명 통일, 생명력 고정·반격·받는 보호막량 추가. 모두 미모델)"
                         }},
                         { 1, new PassiveLevelData {
                             FlatBonus = new BaseStatSet { Def = 1009, Hp = 3929},
@@ -7802,7 +7947,7 @@ namespace GameDamageCalculator.Database
                                 // 사망 시 생명력 100%로 부활 (전투당 1회)
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } }
                             },
-                            Effect = "수정룡(깡 방어/생명), 부활 100%, [마력결속-4명] 행동제어 면역[3턴], [마력결속-5명] 마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴]"
+                            Effect = "수정룡(깡 방어/생명), 부활 100%, 모든 적군 마법 취약 20%, [마법형 3명 이상 편성 시] 행동 제어 면역[3턴]·생명력 고정[2턴]·마법형 아군 공격 1회당 시전자 방어력 45% 보호막[2턴], 반격[38%][상시](반격 시 적군 2명 마법 30% + 방어력 35% 1회 + 수정 결정), 모든 아군 받는 보호막량 22% 증가[상시] (2026-11-27 패치 — 조건 3/4/5명 → 3명 통일, 생명력 고정·반격·받는 보호막량 추가. 모두 미모델)"
                         }}
                     }
                 },
@@ -8948,6 +9093,223 @@ namespace GameDamageCalculator.Database
                     }
                 },
                 TranscendType = TranscendType.AtkWek
+            },
+
+            // 바엘 (2026-11-27 업데이트 신규 — 공지 원문 + 나무위키 각성 문서(쿨타임·각성 게이지))
+            new Character
+            {
+                Id = 126,
+                Name = "바엘",
+                Grade = "전설",
+                Type = "마법형",
+                AttackType = AttackType.Magic,
+                HasAwakening = true,
+                Skills = new List<Skill>
+                {
+                    new Skill
+                    {
+                        Id = 1,
+                        Name = "기본 공격",
+                        SkillType = SkillType.Normal,
+                        LevelData = new Dictionary<int, SkillLevelData>
+                        {
+                            { 0, new SkillLevelData {
+                                TargetCount = 1,
+                                AtkCount = 1,
+                                Ratio = 100,
+                                Effect = "단일 적군(실타래 보유 우선) 마법 100% 1회. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 1, new SkillLevelData {
+                                TargetCount = 1,
+                                AtkCount = 1,
+                                Ratio = 120,
+                                Effect = "강화: 마법 120%. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 1,
+                                AtkCount = 1,
+                                Ratio = 130,
+                                Effect = "각성: 마법 130%. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } }
+                        }
+                    },
+                    new Skill
+                    {
+                        Id = 2,
+                        Name = "은광의 여왕",
+                        SkillType = SkillType.Skill1,
+                        LevelData = new Dictionary<int, SkillLevelData>
+                        {
+                            { 0, new SkillLevelData {
+                                TargetCount = 4,
+                                AtkCount = 2,
+                                Cooldown = 96,
+                                Ratio = 87,
+                                IgnoresTurnDamageImmunity = true,
+                                Effect = "적군 4명 마법 87% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 1, new SkillLevelData {
+                                TargetCount = 4,
+                                AtkCount = 2,
+                                Cooldown = 96,
+                                Ratio = 105,
+                                IgnoresTurnDamageImmunity = true,
+                                Effect = "강화: 마법 105% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 4,
+                                AtkCount = 2,
+                                Cooldown = 96,
+                                Ratio = 105,
+                                IgnoresTurnDamageImmunity = true,
+                                Effect = "각성: 적군 4명 마법 105% 2회 관통. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } }
+                        },
+                        TranscendBonuses = new Dictionary<int, SkillTranscend>
+                        {
+                            { 2, new SkillTranscend { OnKillRecast = new OnKillRecast { RatioPercent = 100 }, Effect = "해당 스킬로 적군 처치 시 100% 위력으로 최대 1회 연속 발동" } }
+                        }
+                    },
+                    new Skill
+                    {
+                        Id = 3,
+                        Name = "검은 밤의 탄식",
+                        SkillType = SkillType.Skill2,
+                        LevelData = new Dictionary<int, SkillLevelData>
+                        {
+                            { 0, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Cooldown = 104,
+                                Ratio = 80,
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 45, Duration = 2 }
+                                },
+                                Effect = "모든 적군 마법 80% 2회, 마비[45%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 1, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Cooldown = 104,
+                                Ratio = 80,
+                                IgnoresTurnDamageImmunity = true,
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 45, Duration = 2 }
+                                },
+                                Effect = "강화: 관통 추가. 모든 적군 마법 80% 2회, 마비[45%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 2, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Cooldown = 104,
+                                Ratio = 95,
+                                IgnoresTurnDamageImmunity = true,
+                                Effects = new List<SkillEffect>
+                                {
+                                    new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 55, Duration = 2 }
+                                },
+                                Effect = "각성: 모든 적군 마법 95% 2회 관통, 마비[55%][2턴]. [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } }
+                        }
+                    },
+                    new Skill
+                    {
+                        Id = 4,
+                        Name = "심연의 꿈잡이",
+                        SkillType = SkillType.Awaken,
+                        LevelData = new Dictionary<int, SkillLevelData>
+                        {
+                            { 0, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Ratio = 97,
+                                Effect = "각성기[각성 게이지 120]: 모든 적군 마법 97% 2회. 각 공격마다 [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } },
+                            { 1, new SkillLevelData {
+                                TargetCount = 5,
+                                AtkCount = 2,
+                                Ratio = 107,
+                                Effect = "각성기 강화[각성 게이지 120]: 모든 적군 마법 107% 2회. 각 공격마다 [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]"
+                                } }
+                        }
+                    }
+                },
+                Passive = new Passive
+                {
+                    Name = "거미 여왕의 저주",
+                    MaxStacks = 8,
+                    LevelData = new Dictionary<int, PassiveLevelData>
+                    {
+                        { 0, new PassiveLevelData {
+                            Effects = new List<PersistentEffect>
+                            {
+                                // 사망 시 생명력 80%로 부활 (전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 80, OncePerBattle = true } },
+                                // 모든 적군: 효과 저항 28% 감소 [상시]
+                                new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Eff_Red = 28 } },
+                                // 적군 4명 사망 시 [검은 밤의 탄식] 발동 — 본래 스킬과 별개(쿨 미공유), 라운드당 1회 (6초월: 2회 — 미모델)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredSkillCast, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, TriggeredSkillCast = new TriggeredSkillCast { Name = "검은 밤의 탄식(적군 4명 사망)", TriggerOn = TriggerCondition.EnemyDeath, TriggerCount = 4, OncePerRound = true, Ratio = 80, AtkCount = 2, TargetCount = 5, Effects = new List<SkillEffect> { new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 45, Duration = 2 } } } },
+                                // 모든 아군: 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllySkill, TriggerCount = 2, TriggeredHealAtkRatio = 30 },
+                                // [표식: 실타래] 2중첩 발동 → 자신 마법 공격력 15% 증가 1중첩[최대 8중첩] (마법형 3명 이상 편성 시).
+                                //   근사: 표식은 맞은 대상마다 1중첩 → 대상 2명분이 자신 1중첩. 스킬 1회 = 2중첩(4인기 기준), 기본 공격 4회 = 2중첩(단일 대상 2회당 1중첩).
+                                //   대상 쪽 효과(턴제 버프 감소 1턴·공격력 20% 고정 피해)는 미모델.
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 4, StacksPerTrigger = 2, MaxStacks = 8, IsPerStack = true, RequiresPartyClass = "마법형", RequiresPartyClassCount = 3, Buff = new BuffSet { MagicAtk_Rate = 15 } }
+                            },
+                            Effect = "[자신] 위장[2턴](미모델), 사망 시 생명력 80%로 부활(전투당 1회), 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 3회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 28% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 80% 2회, 마비[45%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복"
+                        }},
+                        { 1, new PassiveLevelData {
+                            Effects = new List<PersistentEffect>
+                            {
+                                // 사망 시 생명력 100%로 부활 (전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } },
+                                // 자신 부활 시 모든 피해 무효화 [피격 3회]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
+                                // 모든 적군: 효과 저항 28% 감소 [상시]
+                                new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Eff_Red = 28 } },
+                                // 적군 4명 사망 시 [검은 밤의 탄식] 발동 — 본래 스킬과 별개(쿨 미공유), 라운드당 1회 (6초월: 2회 — 미모델)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredSkillCast, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, TriggeredSkillCast = new TriggeredSkillCast { Name = "검은 밤의 탄식(적군 4명 사망)", TriggerOn = TriggerCondition.EnemyDeath, TriggerCount = 4, OncePerRound = true, Ratio = 80, AtkCount = 2, TargetCount = 5, IgnoresTurnDamageImmunity = true, Effects = new List<SkillEffect> { new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 45, Duration = 2 } } } },
+                                // 모든 아군: 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllySkill, TriggerCount = 2, TriggeredHealAtkRatio = 30 },
+                                // [표식: 실타래] 2중첩 발동 → 자신 마법 공격력 15% 증가 1중첩[최대 8중첩] (마법형 3명 이상 편성 시).
+                                //   근사: 표식은 맞은 대상마다 1중첩 → 대상 2명분이 자신 1중첩. 스킬 1회 = 2중첩(4인기 기준), 기본 공격 4회 = 2중첩(단일 대상 2회당 1중첩).
+                                //   대상 쪽 효과(턴제 버프 감소 1턴·공격력 20% 고정 피해)는 미모델.
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 4, StacksPerTrigger = 2, MaxStacks = 8, IsPerStack = true, RequiresPartyClass = "마법형", RequiresPartyClassCount = 3, Buff = new BuffSet { MagicAtk_Rate = 15 } }
+                            },
+                            Effect = "강화: [자신] 위장[2턴](미모델), 사망 시 생명력 100%로 부활(전투당 1회), 부활 시 모든 피해 무효화[피격 3회], 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 3회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 28% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 80% 2회 관통, 마비[45%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복"
+                        }},
+                        { 2, new PassiveLevelData {
+                            Effects = new List<PersistentEffect>
+                            {
+                                // 사망 시 생명력 100%로 부활 (전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } },
+                                // 자신 부활 시 모든 피해 무효화 [피격 4회]
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, DamageNullification = new DamageNullification { HitCount = 4, Type = DamageNullType.All } },
+                                // 모든 적군: 효과 저항 34% 감소 [상시]
+                                new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Eff_Red = 34 } },
+                                // 적군 4명 사망 시 [검은 밤의 탄식] 발동 — 본래 스킬과 별개(쿨 미공유), 라운드당 1회 (6초월: 2회 — 미모델)
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredSkillCast, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, TriggeredSkillCast = new TriggeredSkillCast { Name = "검은 밤의 탄식(적군 4명 사망)", TriggerOn = TriggerCondition.EnemyDeath, TriggerCount = 4, OncePerRound = true, Ratio = 95, AtkCount = 2, TargetCount = 5, IgnoresTurnDamageImmunity = true, Effects = new List<SkillEffect> { new SkillEffect { Target = EffectTarget.Enemy, Type = SkillEffectType.StatusAilment, StatusType = StatusEffectType.Paralysis, Stacks = 1, Chance = 55, Duration = 2 } } } },
+                                // 모든 아군: 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllySkill, TriggerCount = 2, TriggeredHealAtkRatio = 30 },
+                                // [표식: 실타래] 2중첩 발동 → 자신 마법 공격력 15% 증가 1중첩[최대 8중첩] (마법형 3명 이상 편성 시).
+                                //   근사: 표식은 맞은 대상마다 1중첩 → 대상 2명분이 자신 1중첩. 스킬 1회 = 2중첩(4인기 기준), 기본 공격 4회 = 2중첩(단일 대상 2회당 1중첩).
+                                //   대상 쪽 효과(턴제 버프 감소 1턴·공격력 20% 고정 피해)는 미모델.
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 4, StacksPerTrigger = 2, MaxStacks = 8, IsPerStack = true, RequiresPartyClass = "마법형", RequiresPartyClassCount = 3, Buff = new BuffSet { MagicAtk_Rate = 15 } }
+                            },
+                            Effect = "각성: [자신] 위장[2턴](미모델), 사망 시 생명력 100%로 부활(전투당 1회), 부활 시 모든 피해 무효화[피격 4회], 적의 공격에 적중당할 시 [마력 고치][3턴] — 3개 보유 시 모두 소모하고 모든 피해 무효화[피격 4회] + 모든 행동 제어 해제(미모델). [모든 적군] 효과 저항 34% 감소[상시], 적군 4명 사망 시 [검은 밤의 탄식] 발동(라운드당 1회, 본래 스킬과 별개): 마법 95% 2회 관통, 마비[55%][2턴], [표식: 실타래] 1중첩[최대 2중첩](마법형 3명 이상 편성 시) — 2중첩 시 대상 턴제 버프 감소 1턴 + 시전자 공격력 20% 추가 고정 피해, 자신 마법 공격력 15% 증가 1중첩[최대 8중첩]. [모든 아군] 아군이 스킬 2회 발동 시 시전자 마법 공격력의 30% 회복"
+                        }}
+                    },
+                    TranscendBonuses = new Dictionary<int, PassiveTranscend>
+                    {
+                        { 6, new PassiveTranscend {
+                            Effect = "6초월: 적군 4명 사망 시 [검은 밤의 탄식] 라운드당 발동 최대 횟수 2회 (미모델)"
+                        }}
+                    }
+                },
+                // 4초월 스탯이 원문에 없어 기본값 사용 — 확인 필요
+                TranscendType = TranscendType.AtkCri
             },
 
             #endregion

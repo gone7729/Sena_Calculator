@@ -390,6 +390,7 @@ namespace GameDamageCalculator.Services
                 totalAtkRate, scalingBonus.Cri, scalingBonus.DmgRdc,
                 permanentAtkRate, timedAtkRate, petAtkRate
             );
+            result.DisplayStats.Eff_Acc += passiveFlatBonus.Eff_Acc;   // 패시브 효과 적용 확률 (파이 「영원한 불꽃」 +26)
             result.StatDmgRdc = characterStats.Dmg_Rdc + transcendStats.Dmg_Rdc + setBonus.Dmg_Rdc
                 + equipmentStats.MainStats.Dmg_Rdc + scalingBonus.DmgRdc;
 
