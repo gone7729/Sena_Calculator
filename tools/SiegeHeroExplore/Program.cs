@@ -17,7 +17,8 @@ using GameDamageCalculator.Services.BattleEngine;
 //   [B] 상위 교체들을 서로 다른 자리끼리 2명 교체로 조합해 같은 방식으로 재평가.
 //   [C] 상위 팀만 배치와 같은 정식 탐색(전원 기어·진형·자리·빔·좌표상승) — "정식N" 인자로 개수 지정.
 //   각성 보유 영웅은 각성 상태(IsAwakened)로 평가 (고스펙 가정).
-//   후보 필터(기본 ON, "전체" 인자로 끔): 요일 감쇄 90%↑ 공격 속성의 딜러 타입(공격형·마법형·만능형)은 후보에서 제외.
+//   후보 필터(기본 OFF, "필터" 인자로 켬): 요일 감쇄 90%↑ 공격 속성의 딜러 타입(공격형·마법형·만능형)은 후보에서 제외.
+//     2026-11-27 기본을 끔 — 목요일(마법 감쇄) 정답인 아일린(만능형·마법)이 이 필터에 잘렸다. 감쇄 속성 딜러도 디버프로 기여한다.
 //     단 그 요일 적 상태이상의 파티 면역 보유자(월 지크·수 라이언 등)는 유지. 지원형·방어형은 딜이 본업이 아니라 유지(목~토 비스킷).
 //   기준=a,b,c,d,e — 기준 팀을 저장된 공식 결과 대신 직접 지정(교체 탐색은 기준 팀 주변만 보므로, 기준을 바꿔 다른 이웃을 본다).
 //     결과 파일은 explore_..._기준-a-b-c-d-e.txt 로 따로 저장.
@@ -62,7 +63,7 @@ BattleCharacter HeroS(int id)
     };
 }
 
-SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation = null, List<string> back = null, bool beam = true)
+SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation = null, List<string> back = null, bool beam = true, int width = 4)
 {
     var cfg = new SiegeOptimizerConfig
     {
@@ -82,7 +83,7 @@ SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation
     else
     {
         // 스크리닝: 진형·후열 고정, 좁은 빔, 프록시 기어(QuickGear), 전용은 범용 장착(조율 탐색 생략), 반지·좌표상승 없음
-        cfg.EnableSurvivalRings = false; cfg.RotationBeamWidth = 4; cfg.RotationMaxDepth = 28;
+        cfg.EnableSurvivalRings = false; cfg.RotationBeamWidth = width; cfg.RotationMaxDepth = 28;
         cfg.QuickGear = true; cfg.SearchExclusiveWeapon = false;
         cfg.OptimizeRotation = beam;   // false = 자동 로테 점수만 (1차 거름용)
         foreach (var b in team.Where(b => b.Equipment == null && b.Character.ExclusiveWeapon == null))
@@ -134,9 +135,9 @@ var po = new ParallelOptions { MaxDegreeOfParallelism = 10 };
 //   free = 진형·후열을 고정하지 않고 스크리닝이 스스로 고른다(밸런스·보호 × 후열 배치). 교체 영웅이 들어오면 최적 진형이
 //   달라질 수 있어(토요일: 타카→아일린이면 밸런스 후열 2명 → 보호 진형 라이언 단독 후열) [A2]·[B]는 free로 잰다.
 //   [A1] 자동로테 1차 거름만 기준 진형·후열 고정(건수가 많아서).
-double Screen(List<BattleCharacter> team, List<string> back, out SiegeOptimizerResult r, bool beam = true, bool free = false)
+double Screen(List<BattleCharacter> team, List<string> back, out SiegeOptimizerResult r, bool beam = true, bool free = false, int width = 4)
 {
-    r = new SiegeOptimizer().Optimize(Cfg(team, full: false, free ? null : baseForm, free ? null : back, beam));
+    r = new SiegeOptimizer().Optimize(Cfg(team, full: false, free ? null : baseForm, free ? null : back, beam, width));
     return r.BestScore;
 }
 string Seat(SiegeOptimizerResult r) => r == null ? "" : $"{r.BestFormation?.Replace(" 진형", "")}·후열 {string.Join("+", r.BestBackRow ?? new List<string>())}";
@@ -169,9 +170,12 @@ bool GrantsDayImmunity(Character c)
         && e.StatusImmunity?.Types != null && e.StatusImmunity.Types.Any(dayStatuses.Contains));
 }
 var dealerTypes = new HashSet<string> { "공격형", "마법형", "만능형" };
-bool filterOn = !args.Contains("전체") && reducedType != null;
+bool filterOn = args.Contains("필터") && reducedType != null;
 var others = CharacterDb.Characters.Where(c => !inTeam.Contains(c.Id)).ToList();
 var kept = others.Where(c => !filterOn || c.AttackType != reducedType || !dealerTypes.Contains(c.Type) || GrantsDayImmunity(c)).ToList();
+// 후보=a,b,c : 후보를 이름으로 한정(진단용 — 특정 영웅이 각 단계에서 몇 점인지 빠르게 볼 때).
+var onlyNames = args.FirstOrDefault(a => a.StartsWith("후보="))?.Substring(3).Split(',', StringSplitOptions.RemoveEmptyEntries);
+if (onlyNames != null) kept = kept.Where(c => onlyNames.Contains(c.Name)).ToList();
 var pool = kept.Select(c => c.Id).ToList();
 if (filterOn)
 {
@@ -181,9 +185,16 @@ if (filterOn)
 }
 else Out($"[후보 필터] 없음 — 후보 {kept.Count}명");
 // [A1] 전 영웅 × 전 자리 — 자동 로테 점수(빔 없음)로 1차 거름. [A2] 자리별 상위 TOP_AUTO명만 짧은 빔으로 재평가.
-const int TOP_AUTO = 12;
-double baseAuto = Screen(baseParty.Select(Clone).ToList(), baseBack, out _, beam: false);
-Out($"[기준·자동로테] {baseAuto:N0}");
+//   빔상위=N : 자리별로 [A2]에 올리는 인원(기본 12). 자동만 : [A1] 전체 순위만 찍고 끝(1차 거름이 누굴 자르는지 진단용).
+int TOP_AUTO = int.TryParse(args.FirstOrDefault(a => a.StartsWith("빔상위="))?.Substring(4), out var tav) ? tav : 12;
+
+// 거름빔=W : [A1] 1차 거름을 자동 로테 대신 폭 W짜리 좁은 빔(진형·후열 고정)으로 잰다.
+//   자동 로테 점수는 디버프·버프로 기여하는 영웅을 못 가린다(목요일 타카 자리 아일린: 자동 81위/121, 정밀 탐색은 기준 +20%).
+//   기본 폭 1. 거름빔=0 이면 예전 방식(자동 로테 점수).
+int a1Width = int.TryParse(args.FirstOrDefault(a => a.StartsWith("거름빔="))?.Substring(4), out var a1w) ? a1w : 1;
+double A1Score(List<BattleCharacter> team, List<string> back) => a1Width > 0 ? Screen(team, back, out _, width: a1Width) : Screen(team, back, out _, beam: false);
+double baseAuto = A1Score(baseParty.Select(Clone).ToList(), baseBack);
+Out($"[기준·{(a1Width > 0 ? $"거름빔 폭{a1Width}" : "자동로테")}] {baseAuto:N0}");
 var autoBag = new System.Collections.Concurrent.ConcurrentBag<(int Slot, int HeroId, string Name, double Score)>();
 int done = 0;
 var ta = Stopwatch.StartNew();
@@ -200,15 +211,20 @@ Parallel.ForEach(jobs, po, job =>
 {
     var (slot, hid) = job;
     var team = SwapTeam(slot, hid, out var back);
-    try { autoBag.Add((slot, hid, team[slot].Character.Name, Screen(team, back, out _, beam: false))); }
+    try { autoBag.Add((slot, hid, team[slot].Character.Name, A1Score(team, back))); }
     catch (Exception ex) { lock (log) Out($"  [오류] {team[slot].Character.Name}: {ex.Message}"); }
     int d = System.Threading.Interlocked.Increment(ref done);
     if (d % 50 == 0) Console.WriteLine($"  … 자동 {d}/{jobs.Count}건 ({ta.Elapsed.TotalMinutes:F1}분)");
 });
-Out($"\n[A1] 자동로테 거름 {autoBag.Count}건 — {ta.Elapsed.TotalMinutes:F1}분");
+Out($"\n[A1] 1차 거름({(a1Width > 0 ? $"빔 폭{a1Width}" : "자동로테")}) {autoBag.Count}건 — {ta.Elapsed.TotalMinutes:F1}분");
 for (int slot = 0; slot < baseParty.Count; slot++)
-    Out($"  {baseParty[slot].Character.Name} 자리 자동 상위: " + string.Join(" / ", autoBag.Where(x => x.Slot == slot)
+    Out($"  {baseParty[slot].Character.Name} 자리 1차 상위: " + string.Join(" / ", autoBag.Where(x => x.Slot == slot)
         .OrderByDescending(x => x.Score).Take(TOP_AUTO).Select(x => $"{x.Name} {x.Score / baseAuto * 100:F0}%")));
+// 전체 순위(파일에만) — 1차 거름에서 잘린 영웅이 몇 위였는지 나중에 확인할 수 있게.
+for (int slot = 0; slot < baseParty.Count; slot++)
+    lock (log) log.AppendLine($"  [A1 전체] {baseParty[slot].Character.Name} 자리: " + string.Join(" / ", autoBag.Where(x => x.Slot == slot)
+        .OrderByDescending(x => x.Score).Select((x, i) => $"{i + 1}.{x.Name} {x.Score / baseAuto * 100:F0}%")));
+if (args.Contains("자동만")) { Save(); return; }
 var beamJobs = Enumerable.Range(0, baseParty.Count)
     .SelectMany(slot => autoBag.Where(x => x.Slot == slot).OrderByDescending(x => x.Score).Take(TOP_AUTO)).ToList();
 var single = new System.Collections.Concurrent.ConcurrentBag<(int Slot, int HeroId, string Name, double Score, string Seat)>();
@@ -299,7 +315,7 @@ Save();
 
 void Save()
 {
-    string outPath = System.IO.Path.Combine(resDir, $"explore_{day}_12초월_윈디{(noAwkSkill ? "_각성기끔" : "")}{(baseNames != null ? "_기준-" + string.Join("-", baseNames) : "")}.txt");
+    string outPath = System.IO.Path.Combine(resDir, $"explore_{day}_12초월_윈디{(noAwkSkill ? "_각성기끔" : "")}{(filterOn ? "_필터" : "")}{(args.Contains("자동만") ? "_자동만" : "")}{(onlyNames != null ? "_진단" : "")}{(a1Width == 0 ? "_자동거름" : a1Width != 1 ? $"_거름빔{a1Width}" : "")}{(baseNames != null ? "_기준-" + string.Join("-", baseNames) : "")}.txt");
     System.IO.File.WriteAllText(outPath, log.ToString(), Encoding.UTF8);
     Console.WriteLine($"→ {outPath}");
 }
