@@ -639,6 +639,7 @@ namespace GameDamageCalculator.Services.Optimizer
                 Character = character,
                 TranscendLevel = battleChar.TranscendLevel,
                 IsSkillEnhanced = battleChar.IsSkillEnhanced,
+                IsAwakened = battleChar.IsAwakened,
                 IsPassiveConditionMet = battleChar.IsPassiveConditionMet,
                 Equipments = loadout.GetEquipments(),
                 EquipSets = activeSets,
@@ -731,8 +732,8 @@ namespace GameDamageCalculator.Services.Optimizer
                 var bc = party[i];
                 bool enh = bc.IsSkillEnhanced; int tx = bc.TranscendLevel;
                 // 패시브 파티버프: 상시는 상시 묶음, 조건부는 턴제 묶음.
-                MaxPerm(bc.Character.Passive?.GetPartyBuff(enh, tx, dealerClass));
-                MaxTimed(bc.Character.Passive?.GetConditionalPartyBuff(enh, tx, dealerClass));
+                MaxPerm(bc.Character.Passive?.GetPartyBuff(enh, tx, dealerClass, bc.IsAwakened));
+                MaxTimed(bc.Character.Passive?.GetConditionalPartyBuff(enh, tx, dealerClass, bc.IsAwakened));
                 // 스킬 파티버프(턴제 묶음) — Effects + 초월. 초월 TargetCountOverride는 HighestAtkAlly 수혜 인원수.
                 foreach (var skill in bc.Character.Skills ?? System.Linq.Enumerable.Empty<Skill>())
                 {
@@ -870,7 +871,7 @@ namespace GameDamageCalculator.Services.Optimizer
                     SkillName = null,
                     IsBuff = true,
                     IsChecked = true,
-                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel)
+                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel), IsAwakened = bc.IsAwakened
                 });
                 configs.Add(new BuffConfig
                 {
@@ -878,7 +879,7 @@ namespace GameDamageCalculator.Services.Optimizer
                     SkillName = null,
                     IsBuff = false,
                     IsChecked = true,
-                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel)
+                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel), IsAwakened = bc.IsAwakened
                 });
             }
             return configs;

@@ -64,7 +64,7 @@ bool immortalSearch = args.Contains("불사탐색");
 // 프로필=이름: 저장 프로필에 꼬리표를 붙여 따로 저장 — 실험용 빌드(예: 불사 빌드를 복사해 필멸 조건으로 손보기)가 정식 저장 빌드를 덮지 않게.
 string profTag = args.FirstOrDefault(a => a.StartsWith("프로필="))?.Substring(4);
 if (noAwkSkill)
-    foreach (var c in CharacterDb.Characters) c.Skills?.RemoveAll(s => s.SkillType == SkillType.Awaken);
+    foreach (var c in CharacterDb.Characters) c.Skills?.RemoveAll(s => s.SkillType == SkillType.Awaken || s.IsTransformOnly);   // 변신 전용 스킬(델론즈)도 게이지가 차야 쓰므로 함께 뺀다
 if (noExtend)
     foreach (var c in CharacterDb.Characters.Where(c => teamNames.Contains(c.Name) && c.Passive?.LevelData != null))
         foreach (var ld in c.Passive.LevelData.Values) ld.TimedBuffExtendEveryAttacks = 0;
@@ -81,7 +81,10 @@ string petName = args.Contains("델로") ? "델로" : args.Contains("리첼") ? 
 string formationArg = Val("진형=");
 var backArg = Val("후열=")?.Split(',').Select(x => x.Trim()).ToList();
 int starts = int.TryParse(Val("출발="), out var sn) && sn > 0 ? sn : (route == SiegeSearchRoute.Peak && targetArg != null ? 3 : 1);
-double penalty = double.TryParse(Val("페널티"), out var pv) ? pv : (day == "일요일" ? 0 : 1_000_000);
+// 사망 페널티 기본 0 (유저 2026-12-01): 사망을 고정 규칙으로 깎지 않는다. 사망의 손해(그 영웅의 딜·패시브 버프·면역 갱신 상실)는
+//   점수에 이미 들어 있으므로 점수로만 고르고, 죽는 영웅은 권능 반지 → 생존 장비 순으로 "살리면 점수가 오를 때만" 손본다.
+//   사망이 점수를 얼마나 깎는지는 리포트의 「사망 영향」에서 영웅별로 잰다. `페널티1000000`으로 예전 동작(사망 1명당 감점).
+double penalty = double.TryParse(Val("페널티"), out var pv) ? pv : 0;
 int caSeeds = int.TryParse(Val("반격시드"), out var cs) && cs > 0 ? cs : day == "금요일" ? 10 : day == "일요일" ? 4 : 1;
 int evalSeeds = int.TryParse(Val("평가시드"), out var es) && es > 0 ? es : day == "일요일" ? 16 : 1;
 
@@ -117,6 +120,8 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
         CounterattackSearchSeeds = caSeeds, EvalSeeds = evalSeeds,
         SeedRotations = seeds != null && seeds.Count > 0 ? seeds : null,
         DiagAlliesImmortal = immortalSearch,
+        EnemyCooldownFromCastStart = args.Contains("적쿨시작"),   // [진단] 적 스킬 쿨을 시전 시작부터 카운트
+        EnemySkill1CooldownFromCastStart = !args.Contains("적1쿨완료"),   // [진단] 예전 규칙(1스킬도 완료 후부터)로 재생
     };
     if (quick)
     {
@@ -527,7 +532,7 @@ if (args.Contains("반사실"))
         }
     }
 
-    string DeathStr(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")";
+    string DeathStr(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")";
     bool chained = !ReferenceEquals(cur, baseRun);
     if (chained)
     {
@@ -744,7 +749,7 @@ if (stripArg != null)
 {
     var sbS = SiegeBuildStore.Load(PathFor(route));
     if (sbS == null) { Console.WriteLine("저장된 빌드 없음"); return; }
-    string DS(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")";
+    string DS(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")";
     void Show(string title, SiegeBattleResult r)
     {
         Console.WriteLine($"▷ {title}: {r.TotalScore:N0} (랭크 {r.RankScore:N0}) · {DS(r)}");
@@ -790,7 +795,7 @@ if (lethalArg != null)
     var sbL = SiegeBuildStore.Load(PathFor(route));
     if (sbL == null) { Console.WriteLine("저장된 빌드 없음"); return; }
     bool immL = args.Contains("불사");
-    string DSL(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")";
+    string DSL(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")";
     void ShowL(string title, SiegeBattleResult r, double baseScore)
     {
         Console.WriteLine($"▷ {title}: {r.TotalScore:N0} ({r.TotalScore - baseScore:+#,0;-#,0}) · {DSL(r)}");
@@ -903,6 +908,258 @@ if (ceilArg != null)
     return;
 }
 
+// ── 구조고정: 저장된 빌드의 진형·후열·스킬 순서를 그대로 두고 장비만 처음부터 다시 탐색한다 (진단) ──
+//   "이 구조에서 탐색기 장비가 손으로 맞춘 장비를 이기는가"를 잰다. 장비 평가 로테(GearEval*)도 저장된 순서로 준다.
+//   결과는 `_구조` 프로필에 따로 저장한다(저장된 빌드는 그대로).
+if (args.Contains("구조고정"))
+{
+    var sbG = SiegeBuildStore.Load(PathFor(route));
+    if (sbG == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var ptG = SiegeBuildStore.ToParty(sbG); var plG = SiegeBuildStore.ToPlan(sbG, ptG);
+    var beforeG = SiegeOptimizer.EvaluateBuild(MakeCfg(ptG, null), ptG, sbG.Formation, plG);
+    // 진형=/후열= 을 주면 저장된 구조 대신 그 진형·후열로 고정한다(저장된 순서는 씨앗·장비 평가 로테로만 쓴다).
+    string formG = formationArg ?? sbG.Formation;
+    var backG = backArg ?? ptG.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList();
+    string tagG = Val("구조태그=") ?? "구조";
+    string TopG(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}"));
+    string HpG(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.Select(c => $"{c.CharacterName} {(c.Died ? "사망" : $"{c.MinHpPct:F0}%")}{(c.LethalSaves > 0 ? $"(넘김 {c.LethalSaves})" : "")}"));
+    Console.WriteLine($"═══ 구조 고정·장비 재탐색 {day} [{teamKey}] {profile} · {formG} 후열 {string.Join(",", backG)} (저장된 구조: {sbG.Formation})");
+    Console.WriteLine($"  저장된 장비: {beforeG.TotalScore:N0} (사망 {beforeG.Deaths?.Count ?? 0}) · {TopG(beforeG)}");
+    Console.WriteLine($"    최저 HP: {HpG(beforeG)}");
+    var teamG = ptG.Select(x => Hero(x.Character.Name)).ToList();
+    var planG = SiegeBuildStore.ToPlan(sbG, teamG);
+    var cG = MakeCfg(teamG, new List<List<RotationDecision>> { planG });
+    cG.ForcedFormation = formG; cG.ForcedBackRow = backG;
+    cG.GearEvalRotation = planG; cG.GearEvalFormation = formG; cG.GearEvalBackRow = backG;
+    if (args.Contains("로테고정")) { cG.PolishRotation = false; cG.SearchAggressiveSurvival = false; cG.SearchEditSurvival = false; cG.SearchAtkRank = false; cG.SearchActionOrder = false; cG.SearchSpeedLead = false; }
+    cG.OnStage = (nm, r) => Console.WriteLine($"    · {nm}: {r.BestScore:N0} (사망 {r.BestResult?.Deaths?.Count ?? 0})");
+    var swG = System.Diagnostics.Stopwatch.StartNew();
+    var oG = new SiegeOptimizer().Optimize(cG);
+    var same = SiegeOptimizer.EvaluateBuild(MakeCfg(oG.BestParty, null), oG.BestParty, oG.BestFormation, SiegeBuildStore.ToPlan(sbG, oG.BestParty));
+    Console.WriteLine($"  탐색 장비 + 탐색 순서: {oG.BestScore:N0} (사망 {oG.BestResult?.Deaths?.Count ?? 0}) · {TopG(oG.BestResult)} · {swG.Elapsed.TotalMinutes:F1}분");
+    Console.WriteLine($"    최저 HP: {HpG(oG.BestResult)}");
+    Console.WriteLine($"  탐색 장비 + 저장된 순서: {same.TotalScore:N0} (사망 {same.Deaths?.Count ?? 0}) · {TopG(same)}");
+    if (oG.BestRotationPlan != null) Console.WriteLine("    순서: " + string.Join(" ", oG.BestRotationPlan.Select(d => SiegeCounterfactual.CastName(d, oG.BestParty))));
+    foreach (var h in oG.BestParty)
+        Console.WriteLine($"    [{h.Character.Name}] {string.Join("+", h.Equipment.GetActiveSets().Select(x => $"{x.SetName}{x.PieceCount}"))} · 장신구 {h.Equipment?.Accessory?.RingName ?? h.Equipment?.Accessory?.MainOption}/{h.Equipment?.Accessory?.SubOption}");
+    var nbG = SiegeBuildStore.Capture(oG.BestParty, oG.BestFormation, oG.BestBackRow, oG.BestRotationPlan);
+    nbG.Day = day; nbG.Profile = profile + "_" + tagG; nbG.Route = RouteName(route);
+    nbG.Score = Math.Round(oG.BestScore); nbG.RankScore = Math.Round(oG.BestRankScore); nbG.Deaths = oG.BestResult?.Deaths?.Count ?? 0;
+    nbG.InGameBuffTargeting = ingame; nbG.EngineHash = engineHash; nbG.GitCommit = gitHead; nbG.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+    nbG.StartOrder = sbG.StartOrder; nbG.SearchMinutes = Math.Round(swG.Elapsed.TotalMinutes, 1);
+    nbG.Pet = sbG.Pet ?? new SiegeSavedBuild.PetDto { Name = petName, Star = 6, Enhance = 3, PotentialAtkRate = PETPOT };
+    nbG.TargetScore = sbG.TargetScore; nbG.Log = oG.GearLog.ToList();
+    string gpath = System.IO.Path.Combine(outDir, $"build_{day}_{profile}_{tagG}{(route == SiegeSearchRoute.Standard ? "_정석" : "")}_{teamKey}.json");
+    SiegeBuildStore.Save(gpath, nbG);
+    Console.WriteLine($"  [저장] {gpath}");
+    return;
+}
+
+// ── 교차: 같은 편성의 다른 빌드들(저장된 빌드 + 시도 기록)에서 영웅별 장비 묶음(장비 4부위·장신구·전용장비)을 가져와 끼워 본다 ──
+//   탐색은 출발마다 다른 국소 최적에 멈춘다 — 한 출발이 찾은 레이첼 장비가 다른 출발의 구조에서 더 잘 맞는 일이 흔하다.
+//   저장된 빌드의 진형·후열·스킬 순서는 그대로 두고, 영웅 한 명씩 풀의 묶음으로 바꿔 가장 많이 오르는 것을 채택 → 더 안 오를 때까지.
+//   풀: results/siege 의 같은 요일·같은 기본 프로필·같은 편성 파일 전부. 이름에 "유저"·"hyb"가 든 것(영상에서 온 빌드)은 뺀다 — `풀=전부`면 포함(진단).
+//       `풀=자기`면 이 프로필의 저장 빌드·시도 기록만. `쌍끔`이면 두 명 동시 교체 생략. `교차최소=점수`로 채택 최소 이득(기본 0.1%).
+//   결과는 `_교차` 프로필에 따로 저장한다. 이어서 `프로필=<…>_교차 이어가기`로 로테·순서 단계를 다시 돌린다.
+//   고점 탐색(출발 순서 탐색)이 끝나면 `풀=자기`로 자동 실행된다(`교차끔`으로 생략).
+(SiegeSavedBuild Build, double Total, double Rank, int Deaths, int Swaps) CrossBuild(SiegeSavedBuild sbX, string poolMode, bool pairs)
+{
+    string profBase = profTag != null ? profile.Replace("_" + profTag, "") : profile;
+    bool poolAll = poolMode == "전부";
+    bool poolSelf = poolMode == "자기";   // 이 프로필의 저장 빌드·시도 기록만 (다른 실험 프로필 제외)
+    var selfFiles = new HashSet<string> { $"build_{day}_{profile}_{teamKey}.json", $"build_{day}_{profile}_정석_{teamKey}.json", $"trials_{day}_{profile}_{teamKey}.jsonl" };
+    bool CleanX(string f) => poolSelf ? selfFiles.Contains(f) : poolAll || !(f.Contains("유저") || f.Contains("hyb"));
+    var poolX = new List<SiegeSavedBuild>();
+    int nFiles = 0;
+    foreach (var f in System.IO.Directory.GetFiles(outDir, $"build_{day}_{profBase}*_{teamKey}.json").Where(f => CleanX(System.IO.Path.GetFileName(f))))
+    { var b = SiegeBuildStore.Load(f); if (b != null) { poolX.Add(b); nFiles++; } }
+    foreach (var f in System.IO.Directory.GetFiles(outDir, $"trials_{day}_{profBase}*_{teamKey}.jsonl").Where(f => CleanX(System.IO.Path.GetFileName(f))))
+    { poolX.AddRange(SiegeTrialStore.Load(f).Where(t => t.Build != null).Select(t => t.Build)); nFiles++; }
+    string KeyX(SiegeSavedBuild.HeroDto h) => System.Text.Json.JsonSerializer.Serialize(new { h.Gear, h.Accessory, h.Exclusive });
+    var loadX = new Dictionary<string, Dictionary<string, SiegeSavedBuild.HeroDto>>();
+    foreach (var b in poolX)
+        foreach (var h in b.Heroes ?? new())
+        {
+            if (h.Gear == null || h.Gear.Count != 4) continue;
+            if (!loadX.TryGetValue(h.Name, out var d)) loadX[h.Name] = d = new();
+            d[KeyX(h)] = h;
+        }
+    (double Total, double Rank, int Deaths) EvX(SiegeSavedBuild b)
+    {
+        var pt = SiegeBuildStore.ToParty(b); var pl = SiegeBuildStore.ToPlan(b, pt);
+        var r = SiegeOptimizer.EvaluateBuild(MakeCfg(pt, null), pt, b.Formation, pl);
+        return (r.TotalScore, r.RankScore, r.Deaths?.Count ?? 0);
+    }
+    var curX = System.Text.Json.JsonSerializer.Deserialize<SiegeSavedBuild>(System.Text.Json.JsonSerializer.Serialize(sbX));
+    var csX = EvX(curX);
+    Console.WriteLine($"[교차] {day} [{teamKey}] {profile} · {curX.Formation} 후열 {string.Join(",", curX.BackRow)}");
+    Console.WriteLine($"  풀: 파일 {nFiles}개 · 빌드 {poolX.Count:N0}개 · 영웅별 묶음 " + string.Join(" / ", curX.Heroes.Select(h => $"{h.Name} {(loadX.TryGetValue(h.Name, out var d) ? d.Count : 0)}")));
+    Console.WriteLine($"  출발: {csX.Total:N0} (랭크 {csX.Rank:N0}, 사망 {csX.Deaths})");
+    var swX = System.Diagnostics.Stopwatch.StartNew(); int evalsX = 0; var takenX = new List<string>();
+    string LoStr(SiegeSavedBuild.HeroDto lo) => $"{string.Join("+", lo.Gear.GroupBy(g => g.Set).Select(g => $"{g.Key}{g.Count()}"))} · 장신구 {lo.Accessory?.Ring ?? lo.Accessory?.Main}/{lo.Accessory?.Sub}";
+    void SetLo(SiegeSavedBuild.HeroDto h, SiegeSavedBuild.HeroDto lo) => (h.Gear, h.Accessory, h.Exclusive) = (lo.Gear, lo.Accessory, lo.Exclusive);
+    // 채택 최소 이득(기본 점수의 0.1%) — 몇 천 점을 얻자고 생존 여유를 파는 교체(예: 비스킷에 공격 장비 +5천, 최저 HP 94%→6%)를 막는다.
+    double minGainX = double.TryParse(Val("교차최소="), out var mgx) ? mgx : csX.Total * 0.001;
+    // (가) 한 명씩 교체 — 가장 많이 오르는 것을 채택, 더 안 오를 때까지
+    bool SinglePass()
+    {
+        bool any = false;
+        for (int pass = 0; pass < 30; pass++)
+        {
+            SiegeSavedBuild.HeroDto bestH = null, bestLo = null; var bs = csX;
+            foreach (var h in curX.Heroes)
+            {
+                if (!loadX.TryGetValue(h.Name, out var d)) continue;
+                string ck = KeyX(h);
+                var keep = new SiegeSavedBuild.HeroDto { Gear = h.Gear, Accessory = h.Accessory, Exclusive = h.Exclusive };
+                foreach (var kv in d)
+                {
+                    if (kv.Key == ck) continue;
+                    SetLo(h, kv.Value);
+                    var e = EvX(curX); evalsX++;
+                    if (SiegeOptimizer.IsBetterBuild(e.Total, e.Rank, bs.Total, bs.Rank)) { bs = e; bestH = h; bestLo = kv.Value; }
+                }
+                SetLo(h, keep);
+            }
+            if (bestH == null || bs.Rank - csX.Rank < minGainX) break;
+            SetLo(bestH, bestLo);
+            Console.WriteLine($"    · {bestH.Name} 교체: {csX.Total:N0} → {bs.Total:N0} (사망 {bs.Deaths}) · {LoStr(bestLo)} · {swX.Elapsed.TotalMinutes:F1}분");
+            takenX.Add(bestH.Name); csX = bs; any = true;
+        }
+        return any;
+    }
+    // (나) 구조 교체 — 풀에 있는 다른 진형·후열·자리·스킬 순서를 지금 장비에 입혀 본다
+    string StructKey(SiegeSavedBuild b) => b.Formation + "|" + string.Join(",", (b.BackRow ?? new()).OrderBy(x => x)) + "|" + string.Join(",", b.Heroes.OrderBy(h => h.Slot).Select(h => h.Name))
+        + "|" + string.Join(",", (b.Rotation ?? new()).Select(r => r.Hold ? "-" : r.Hero + ":" + r.Skill));
+    var structX = poolX.Where(b => b.Heroes != null && b.Heroes.Count == curX.Heroes.Count && b.Rotation != null && b.Rotation.Count > 0
+            && b.Heroes.All(h => curX.Heroes.Any(c => c.Name == h.Name)))
+        .GroupBy(StructKey).Select(g => g.First()).ToList();
+    void SetStruct(SiegeSavedBuild src)
+    {
+        curX.Formation = src.Formation; curX.BackRow = new List<string>(src.BackRow ?? new());
+        foreach (var h in curX.Heroes) { var sh = src.Heroes.First(x => x.Name == h.Name); h.Slot = sh.Slot; h.Back = sh.Back; }
+        curX.Rotation = src.Rotation.Select(r => new SiegeSavedBuild.StepDto { Hero = r.Hero, Skill = r.Skill, Hold = r.Hold }).ToList();
+    }
+    bool StructPass()
+    {
+        var keep = System.Text.Json.JsonSerializer.Deserialize<SiegeSavedBuild>(System.Text.Json.JsonSerializer.Serialize(curX));
+        string ck = StructKey(curX); SiegeSavedBuild bestS = null; var bs = csX;
+        foreach (var st in structX)
+        {
+            if (StructKey(st) == ck) continue;
+            SetStruct(st);
+            var e = EvX(curX); evalsX++;
+            if (SiegeOptimizer.IsBetterBuild(e.Total, e.Rank, bs.Total, bs.Rank)) { bs = e; bestS = st; }
+        }
+        SetStruct(keep);
+        if (bestS == null || bs.Rank - csX.Rank < minGainX) return false;
+        SetStruct(bestS);
+        Console.WriteLine($"    · 구조 교체: {csX.Total:N0} → {bs.Total:N0} (사망 {bs.Deaths}) · {curX.Formation} 후열 {string.Join(",", curX.BackRow)} · 순서 {string.Join(",", curX.Heroes.OrderBy(h => h.Slot).Select(h => h.Name))} · {swX.Elapsed.TotalMinutes:F1}분");
+        takenX.Add("구조"); csX = bs; return true;
+    }
+    // (다) 두 명 동시 교체 — 한 명씩으로는 안 오르는데 둘을 같이 바꿔야 오르는 조합(공격력 순위·생존이 얽힌 경우)
+    bool PairPass()
+    {
+        SiegeSavedBuild.HeroDto b1 = null, l1 = null, b2 = null, l2 = null; var bs = csX;
+        for (int i = 0; i < curX.Heroes.Count; i++)
+            for (int j = i + 1; j < curX.Heroes.Count; j++)
+            {
+                var h1 = curX.Heroes[i]; var h2 = curX.Heroes[j];
+                if (!loadX.TryGetValue(h1.Name, out var d1) || !loadX.TryGetValue(h2.Name, out var d2)) continue;
+                string k1 = KeyX(h1), k2 = KeyX(h2);
+                var keep1 = new SiegeSavedBuild.HeroDto { Gear = h1.Gear, Accessory = h1.Accessory, Exclusive = h1.Exclusive };
+                var keep2 = new SiegeSavedBuild.HeroDto { Gear = h2.Gear, Accessory = h2.Accessory, Exclusive = h2.Exclusive };
+                foreach (var kv1 in d1)
+                {
+                    if (kv1.Key == k1) continue;
+                    SetLo(h1, kv1.Value);
+                    foreach (var kv2 in d2)
+                    {
+                        if (kv2.Key == k2) continue;
+                        SetLo(h2, kv2.Value);
+                        var e = EvX(curX); evalsX++;
+                        if (SiegeOptimizer.IsBetterBuild(e.Total, e.Rank, bs.Total, bs.Rank)) { bs = e; b1 = h1; l1 = kv1.Value; b2 = h2; l2 = kv2.Value; }
+                    }
+                }
+                SetLo(h1, keep1); SetLo(h2, keep2);
+            }
+        if (b1 == null || bs.Rank - csX.Rank < minGainX) return false;
+        SetLo(b1, l1); SetLo(b2, l2);
+        Console.WriteLine($"    · {b1.Name}+{b2.Name} 동시 교체: {csX.Total:N0} → {bs.Total:N0} (사망 {bs.Deaths}) · {b1.Name} {LoStr(l1)} / {b2.Name} {LoStr(l2)} · {swX.Elapsed.TotalMinutes:F1}분");
+        takenX.Add(b1.Name + "+" + b2.Name); csX = bs; return true;
+    }
+    Console.WriteLine($"  풀의 구조(진형·자리·스킬 순서) {structX.Count:N0}종");
+    for (int round = 0; round < 20; round++)
+    {
+        bool a = SinglePass();
+        bool b2 = StructPass();
+        if (a || b2) continue;
+        if (!pairs || !PairPass()) break;
+    }
+    Console.WriteLine($"  결과: {csX.Total:N0} (랭크 {csX.Rank:N0}, 사망 {csX.Deaths}) · 교체 {takenX.Count}회({string.Join(",", takenX)}) · 평가 {evalsX:N0}회 · {swX.Elapsed.TotalMinutes:F1}분");
+    curX.Score = Math.Round(csX.Total); curX.RankScore = Math.Round(csX.Rank); curX.Deaths = csX.Deaths;
+    curX.EngineHash = engineHash; curX.GitCommit = gitHead; curX.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+    curX.SearchMinutes = Math.Round(curX.SearchMinutes + swX.Elapsed.TotalMinutes, 1);
+    return (curX, csX.Total, csX.Rank, csX.Deaths, takenX.Count);
+}
+if (args.Contains("교차"))
+{
+    var sbX0 = SiegeBuildStore.Load(PathFor(route));
+    if (sbX0 == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var xr = CrossBuild(sbX0, Val("풀="), !args.Contains("쌍끔"));
+    var curX = xr.Build;
+    curX.Profile = profile + "_교차"; curX.History = new(); curX.Stages = new();
+    string xpath = System.IO.Path.Combine(outDir, $"build_{day}_{profile}_교차{(route == SiegeSearchRoute.Standard ? "_정석" : "")}_{teamKey}.json");
+    SiegeBuildStore.Save(xpath, curX);
+    Console.WriteLine($"  [저장] {xpath}");
+    return;
+}
+
+// ── 이어가기: 저장된 빌드의 장비를 그대로 출발점으로 두고(장비 처음부터 탐색 안 함) 로테 다듬기 이후 단계만 다시 돈다 (진단) ──
+//   교차(여러 저장 빌드의 영웅별 장비를 바꿔 끼운 것)로 만든 빌드를 이어서 다듬을 때 쓴다. 저장된 순서는 씨앗.
+//   결과는 `_<이어태그>` 프로필에 따로 저장한다(기본 "이어"). 진형=/후열= 로 구조를 바꿔 줄 수 있다.
+if (args.Contains("이어가기"))
+{
+    var sbK = SiegeBuildStore.Load(PathFor(route));
+    if (sbK == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var pt0 = SiegeBuildStore.ToParty(sbK); var pl0 = SiegeBuildStore.ToPlan(sbK, pt0);
+    var beforeK = SiegeOptimizer.EvaluateBuild(MakeCfg(pt0, null), pt0, sbK.Formation, pl0);
+    string formK = formationArg ?? sbK.Formation;
+    var backK = backArg ?? pt0.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList();
+    string tagK = Val("이어태그=") ?? "이어";
+    string TopK(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}"));
+    string HpK(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.Select(c => $"{c.CharacterName} {(c.Died ? "사망" : $"{c.MinHpPct:F0}%")}{(c.LethalSaves > 0 ? $"(넘김 {c.LethalSaves})" : "")}"));
+    Console.WriteLine($"═══ 이어가기 {day} [{teamKey}] {profile} · {formK} 후열 {string.Join(",", backK)}");
+    Console.WriteLine($"  출발: {beforeK.TotalScore:N0} (사망 {beforeK.Deaths?.Count ?? 0}) · {TopK(beforeK)}");
+    Console.WriteLine($"    최저 HP: {HpK(beforeK)}");
+    var ptK = SiegeBuildStore.ToParty(sbK); var plK = SiegeBuildStore.ToPlan(sbK, ptK);
+    var cK = MakeCfg(ptK, new List<List<RotationDecision>> { plK });
+    cK.AutoEquip = false; cK.SearchExclusiveWeapon = false; cK.CoordinateAscentGear = false;
+    cK.ForcedFormation = formK; cK.ForcedBackRow = backK;
+    cK.OnStage = (nm, r) => Console.WriteLine($"    · {nm}: {r.BestScore:N0} (사망 {r.BestResult?.Deaths?.Count ?? 0})");
+    var swK = System.Diagnostics.Stopwatch.StartNew();
+    var oK = new SiegeOptimizer().Optimize(cK);
+    Console.WriteLine($"  결과: {oK.BestScore:N0} (사망 {oK.BestResult?.Deaths?.Count ?? 0}) · {TopK(oK.BestResult)} · {swK.Elapsed.TotalMinutes:F1}분");
+    Console.WriteLine($"    최저 HP: {HpK(oK.BestResult)}");
+    if (oK.BestRotationPlan != null) Console.WriteLine("    순서: " + string.Join(" ", oK.BestRotationPlan.Select(d => SiegeCounterfactual.CastName(d, oK.BestParty))));
+    bool betterK = oK.BestRankScore > beforeK.RankScore;
+    var nbK = betterK ? SiegeBuildStore.Capture(oK.BestParty, oK.BestFormation, oK.BestBackRow, oK.BestRotationPlan) : sbK;
+    if (betterK)
+    {
+        nbK.Day = day; nbK.Route = RouteName(route);
+        nbK.Score = Math.Round(oK.BestScore); nbK.RankScore = Math.Round(oK.BestRankScore); nbK.Deaths = oK.BestResult?.Deaths?.Count ?? 0;
+        nbK.InGameBuffTargeting = ingame; nbK.EngineHash = engineHash; nbK.GitCommit = gitHead; nbK.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        nbK.StartOrder = sbK.StartOrder; nbK.SearchMinutes = Math.Round(swK.Elapsed.TotalMinutes, 1);
+        nbK.Pet = sbK.Pet ?? new SiegeSavedBuild.PetDto { Name = petName, Star = 6, Enhance = 3, PotentialAtkRate = PETPOT };
+        nbK.TargetScore = sbK.TargetScore; nbK.Log = oK.GearLog.ToList();
+    }
+    nbK.Profile = profile + "_" + tagK;
+    string kpath = System.IO.Path.Combine(outDir, $"build_{day}_{profile}_{tagK}{(route == SiegeSearchRoute.Standard ? "_정석" : "")}_{teamKey}.json");
+    SiegeBuildStore.Save(kpath, nbK);
+    Console.WriteLine($"  [저장] {(betterK ? "다듬은 빌드" : "출발 빌드 그대로(더 오르지 않음)")} → {kpath}");
+    return;
+}
+
 // ── 보강: 저장된 빌드의 스킬 순서를 그대로 두고 생존 반지·생존 장비만 다시 맞춘다 (RefitSurvival) ──
 //   불사탐색으로 찾은 순서(딜 천장)를 `프로필=`로 복사해 온 뒤 "이 순서를 실제로 버티려면 얼마가 드는가"를 잴 때 쓴다.
 //   더 높아지면 그 프로필에 저장한다.
@@ -913,7 +1170,7 @@ if (args.Contains("보강"))
     if (sbR == null) { Console.WriteLine("저장된 빌드 없음"); return; }
     var rparty = SiegeBuildStore.ToParty(sbR); var rplan = SiegeBuildStore.ToPlan(sbR, rparty);
     var rcfg = MakeCfg(rparty, null);
-    string DStr(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")";
+    string DStr(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")";
     string Top(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}"));
     Console.WriteLine($"═══ 보강(순서 고정·생존만 다시) {day} [{teamKey}] {profile} · {RouteName(route)}");
     var rb = SiegeOptimizer.EvaluateBuild(rcfg, rparty, sbR.Formation, rplan);
@@ -991,7 +1248,7 @@ if (args.Contains("생존조합"))
     if (sbI == null) { Console.WriteLine($"불사 빌드 없음 — 먼저 `불사탐색`을 붙여 탐색하세요. ({immPath})"); return; }
     var ptI = SiegeBuildStore.ToParty(sbI); var plI = SiegeBuildStore.ToPlan(sbI, ptI);
     var cfgI = MakeCfg(ptI, null);
-    string DSI(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")";
+    string DSI(SiegeBattleResult r) => r.Deaths == null || r.Deaths.Count == 0 ? "사망 0" : $"사망 {r.Deaths.Count} (" + string.Join(", ", r.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")";
     Console.WriteLine($"═══ 생존 조합 {day} [{teamKey}] {profile} — 불사 빌드 {sbI.Score:N0}에서 출발");
     var swI = System.Diagnostics.Stopwatch.StartNew();
     var (rI, pI, logI) = new SiegeOptimizer().RelaxImmortality(cfgI, ptI, sbI.Formation, plI);
@@ -1114,6 +1371,17 @@ if (args.Contains("다섯판"))
     var ev0 = SiegeOptimizer.EvaluateBuild(cfgT, ptT, sbT.Formation, plT);
     var big0 = SiegeOptimizer.ScoreDistribution(cfgT, ptT, sbT.Formation, plT, 2000, triesT);
     string DistStr(SiegeOptimizer.ScoreDist d) => $"평균 {d.Mean:N0} · 하위10% {d.P10:N0} · 중앙 {d.P50:N0} · 상위10% {d.P90:N0} · 최고 {d.Max:N0} · ★{d.Tries}판 중 최고 기대 {d.BestOfN:N0}";
+    // 목표 점수(`고점=` 또는 저장된 유저 최고점)를 한 판에 넘길 확률 — 순위표 최고점은 여러 날·여러 판 중 한 번 터진 값이라
+    //   "N판 기대"와 별개로 "그 점수가 이 빌드로 나오기는 하는가"를 본다. 2000판 추첨(시드 1..2000).
+    double? tgtT = targetArg ?? sbT.TargetScore;
+    string PAbove()
+    {
+        if (tgtT == null) return "";
+        int hitT = 0; const int KT = 2000;
+        for (int i = 1; i <= KT; i++) { cfgT.CritSampleSeed = i; if (SiegeOptimizer.EvaluateBuild(cfgT, ptT, sbT.Formation, plT).TotalScore >= tgtT.Value) hitT++; }
+        cfgT.CritSampleSeed = null;
+        return $"\n    목표 {tgtT.Value:N0} 이상: {hitT}/{KT}판 ({100.0 * hitT / KT:0.##}%)";
+    }
     string StatsOf(BattleCharacter h)
     {
         var bs = new BattleSimulator();
@@ -1122,7 +1390,7 @@ if (args.Contains("다섯판"))
         return $"공 {stt.FinalAtk:N0} · 치확 {dd.Cri:0.#} · 치피 {dd.Cri_Dmg:0.#} · 약확 {dd.Wek:0.#}";
     }
     Console.WriteLine($"  손질 전: 기댓값 {ev0.TotalScore:N0} (사망 {ev0.Deaths?.Count ?? 0})");
-    Console.WriteLine($"    2000판: {DistStr(big0)}");
+    Console.WriteLine($"    2000판: {DistStr(big0)}{PAbove()}");
     foreach (var h in ptT) Console.WriteLine($"    [{h.Character.Name}] {StatsOf(h)}");
     var tlog = new List<string>();
     // 약확은 기본으로 건드리지 않는다(약점은 항상 터져야 한다는 지침). `약확허용`을 붙이면 약확도 옮겨 본다.
@@ -1131,7 +1399,7 @@ if (args.Contains("다섯판"))
     var ev1 = SiegeOptimizer.EvaluateBuild(cfgT, ptT, sbT.Formation, plT);
     var big1 = SiegeOptimizer.ScoreDistribution(cfgT, ptT, sbT.Formation, plT, 2000, triesT);
     Console.WriteLine($"  손질 후: 기댓값 {ev1.TotalScore:N0} ({ev1.TotalScore - ev0.TotalScore:+#,0;-#,0}, 사망 {ev1.Deaths?.Count ?? 0})");
-    Console.WriteLine($"    2000판: {DistStr(big1)}");
+    Console.WriteLine($"    2000판: {DistStr(big1)}{PAbove()}");
     Console.WriteLine($"    {triesT}판 중 최고 기대 {big0.BestOfN:N0} → {big1.BestOfN:N0} ({big1.BestOfN - big0.BestOfN:+#,0;-#,0})");
     foreach (var h in ptT) Console.WriteLine($"    [{h.Character.Name}] {StatsOf(h)}");
     var backT = ptT.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList();
@@ -1284,12 +1552,14 @@ if (!loadOnly && !stageOnly)
     var cands = new List<List<string>> { teamNames.ToList(), Enumerable.Reverse(teamNames).ToList() };
     for (int r = 1; r < teamNames.Count; r++) cands.Add(teamNames.Skip(r).Concat(teamNames.Take(r)).ToList());
     cands = cands.GroupBy(o => string.Join(",", o)).Select(g => g.First()).ToList();
+    // 진형=(후열=)을 강제한 탐색은 같은 출발 순서라도 다른 탐색이다 — 출발 표시에 진형을 붙여 따로 센다.
+    string formTag = formationArg != null ? $" ·{formationArg}{(backArg != null ? " 후열 " + string.Join("+", backArg) : "")}" : "";
     var tried = primary.History.Where(h => h.EngineHash == engineHash).GroupBy(h => h.StartOrder).ToDictionary(g => g.Key, g => g.Max(h => h.Score));
     var todo = new List<List<string>>();
     foreach (var o in cands)
     {
         if (todo.Count >= starts) break;
-        string key = string.Join(",", o);
+        string key = string.Join(",", o) + formTag;
         if (!force && tried.TryGetValue(key, out var prev)) { Console.WriteLine($"[건너뜀] 출발 {key} — 이 엔진에서 이미 탐색함({prev:N0}). 다시 돌리려면 '다시'."); continue; }
         todo.Add(o);
     }
@@ -1299,7 +1569,7 @@ if (!loadOnly && !stageOnly)
     for (int si = 0; si < todo.Count; si++)
     {
         var order = todo[si];
-        string startOrder = string.Join(",", order);
+        string startOrder = string.Join(",", order) + formTag;
         var team = order.Select(Hero).ToList();
         var seedBuilds = new[] { peak?.Best, std.Best }.Where(b => b != null).Concat(found).Distinct().ToList();
         var seeds = seedBuilds.Select(b => SiegeBuildStore.ToPlan(b, team)).Where(p => p.Count > 0).ToList();
@@ -1397,6 +1667,28 @@ if (!loadOnly && !stageOnly)
             found.Add(b);
         }
     }
+
+    // ── 교차 단계 (고점 경로): 지금까지의 탐색(이 프로필의 저장 빌드 + 시도 기록)이 남긴 영웅별 장비 묶음·구조를 최고 빌드에 끼워 본다 ──
+    //   출발마다 다른 국소 최적에 멈추므로, 한 출발이 찾은 장비가 다른 출발의 구조에서 더 잘 맞는 일이 흔하다(토요일 16.82M → 17.00M).
+    if (peak?.Best != null && !args.Contains("교차끔"))
+    {
+        var xr = CrossBuild(peak.Best, "자기", !args.Contains("쌍끔"));
+        if (xr.Swaps > 0 && SiegeOptimizer.IsBetterBuild(xr.Total, xr.Rank, peak.BestTotal, peak.BestRank))
+        {
+            var xb = xr.Build;
+            xb.Day = day; xb.Profile = profile; xb.Route = "고점";
+            xb.Stages = (xb.Stages ?? new()).Append(new SiegeSavedBuild.StageDto
+            {
+                Name = "교차", Score = Math.Round(xr.Total), RankScore = Math.Round(xr.Rank), Deaths = xr.Deaths,
+                Order = string.Join(",", xb.Heroes.OrderBy(h => h.Slot).Select(h => h.Name)),
+            }).ToList();
+            Offer(peak, xb, xr.Total, xr.Rank, new SiegeSavedBuild.RunDto
+            {
+                StartOrder = "교차 ← " + (peak.Best.StartOrder ?? "?"), FinalOrder = string.Join(",", xb.Heroes.OrderBy(h => h.Slot).Select(h => h.Name)),
+                Score = Math.Round(xr.Total), RankScore = Math.Round(xr.Rank), Deaths = xr.Deaths, Minutes = 0, At = xb.SavedAt, EngineHash = engineHash,
+            });
+        }
+    }
 }
 
 // ── 3) 리포트 (경로별: 최고 빌드를 되살려 재현 확인) ──
@@ -1440,13 +1732,15 @@ List<string> DiffLines(SiegeSavedBuild a, SiegeSavedBuild b)
     var best = slot.Best;
     var fin = Evaluate(best);
     bool reproduced = Math.Abs(fin.Res.TotalScore - slot.BestTotal) < 1.0;
-    var rep = new SiegeBattleSimulator(777).Simulate(new SiegeBattleConfig
+    SiegeBattleConfig RepCfg() => new SiegeBattleConfig
     {
         AllyParty = fin.Party, FormationName = best.Formation, SiegeStage = stage,
         AllyPet = pet, PetStar = 6, PetEnhance = 3, PetOptionAtkRate = PETPOT, MaxTurns = 70,
         RotationPlan = fin.Plan, AllyDeathPenalty = penalty, RecordFeasibility = true, InGameBuffTargeting = ingame,
-        DiagAlliesImmortal = immortalSearch,   // 불사탐색 프로필은 리포트·턴로그도 같은 조건으로 재생
-    });
+        DiagAlliesImmortal = immortalSearch || args.Contains("불사재생"),   // 불사탐색 프로필은 리포트·턴로그도 같은 조건으로 재생
+        EnemyCooldownFromCastStart = args.Contains("적쿨시작"), EnemySkill1CooldownFromCastStart = !args.Contains("적1쿨완료"),
+    };
+    var rep = new SiegeBattleSimulator(777).Simulate(RepCfg());
     var bcfg = new BattleConfig { AllyParty = fin.Party, AllyPet = pet, PetStar = 6, PetEnhance = 3, PetOptionAtkRate = PETPOT, FormationName = best.Formation };
     var bsim = new BattleSimulator();
     var sb = new StringBuilder();
@@ -1457,7 +1751,7 @@ List<string> DiffLines(SiegeSavedBuild a, SiegeSavedBuild b)
     sb.AppendLine($"[저장] {best.SavedAt} · engineHash={best.EngineHash} · git={best.GitCommit} · 탐색 {best.SearchMinutes:F1}분 · 출발 순서 {best.StartOrder}");
     sb.AppendLine($"보스: {stage.Name}");
     sb.AppendLine($"총점: {fin.Res.TotalScore:N0} (랭크 {fin.Res.RankScore:N0}) · {rep.RoundsCleared}R 클리어 · 사망 {rep.Deaths.Count}"
-        + (rep.Deaths.Count > 0 ? " (" + string.Join(", ", rep.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause}")) + ")" : ""));
+        + (rep.Deaths.Count > 0 ? " (" + string.Join(", ", rep.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")" : ""));
     if (other?.Best != null)
         sb.AppendLine($"{other.Name} 경로 저장 빌드: {other.BestTotal:N0} ({slot.Name} 대비 {Gap(other.BestTotal, fin.Res.TotalScore)})");
     double? tgt = slot.Route == SiegeSearchRoute.Peak ? target ?? best.TargetScore : null;
@@ -1521,6 +1815,47 @@ List<string> DiffLines(SiegeSavedBuild a, SiegeSavedBuild b)
     sb.AppendLine("──── 생존 여유 (피격 직후 최저 HP% · 치명 넘김 = 부활/불사/권능으로 넘긴 횟수) ────");
     foreach (var c in rep.CharacterResults)
         sb.AppendLine($"  {c.CharacterName}: {(c.Died ? "사망" : $"최저 HP {c.MinHpPct:F0}%")}{(c.LethalSaves > 0 ? $" · 치명 넘김 {c.LethalSaves}" : "")}");
+    // 사망 영향 (유저 2026-12-01) — 사망은 영웅마다 뜻이 다르다. 죽는 영웅마다 같은 스킬 순서로 다시 돌려
+    //   ① 안 죽었다면(그 영웅만 불사) 점수가 얼마나 오르는지 = 이 사망이 깎은 점수(딜 기여 + 패시브 버프·면역 갱신 상실),
+    //   ② 더 일찍 치명타를 맞았다면(4·8·16턴 앞) 얼마나 더 깎이는지 = 사망 시점이 흔들릴 때의 위험
+    //   을 잰다. ①이 작으면 그 사망은 방어 옵션의 근거가 아니고, 크면 권능 반지 → 생존 장비 순으로 손볼 대상이다.
+    if (rep.Deaths.Count > 0 && !(immortalSearch || args.Contains("불사재생")))
+    {
+        sb.AppendLine();
+        sb.AppendLine("──── 사망 영향 (같은 스킬 순서 재생 · 안 죽었다면 = 그 영웅만 불사 / 일찍 = 그 턴에 치명타를 한 번 더 맞음) ────");
+        double thrD = rep.TotalScore * 0.003;
+        if (Math.Abs(rep.TotalScore - fin.Res.TotalScore) >= 1.0)
+            sb.AppendLine($"  (여러 시드 평균으로 고르는 요일 — 아래는 재생 한 판(시드 777, {rep.TotalScore:N0}) 기준의 차이)");
+        sb.AppendLine("  ※ '안 죽었다면'은 그 영웅이 피해를 아예 안 받는 가정이라, 공격력 순위·부활 발동 효과처럼 죽어야 바뀌는 것도 같이 사라진다.");
+        foreach (var d in rep.Deaths)
+        {
+            double shareD = rep.CharacterResults.FirstOrDefault(c => c.CharacterName == d.AllyName)?.DamageShare ?? 0;
+            var cfA = RepCfg(); cfA.DiagImmortalAllies = new HashSet<string> { d.AllyName };
+            var rA = new SiegeBattleSimulator(777).Simulate(cfA);
+            double dA = rA.TotalScore - rep.TotalScore;
+            string verdict = dA > thrD ? "사망이 점수를 깎는다 → 권능 반지부터, 모자라면 생존 장비"
+                : dA < -thrD ? "죽는 쪽이 점수가 높다 → 살릴 이유 없음"
+                : "사망 영향 없음 → 방어 옵션을 챙길 근거가 아님";
+            sb.AppendLine($"  {d.AllyName}: T{d.Turn} 사망({d.Cause}) · 남은 아군 스킬턴 {d.AllySkillTurnsLeft} · 딜 비중 {shareD:F1}%");
+            sb.AppendLine($"    안 죽었다면 {rA.TotalScore:N0} ({dA:+#,0;-#,0}, {(rep.TotalScore > 0 ? dA / rep.TotalScore * 100 : 0):+0.0;-0.0}%) — {verdict}");
+            var early = new List<string>();
+            foreach (int back in new[] { 4, 8, 16 })
+            {
+                int ft = d.Turn - back; if (ft < 1) continue;
+                var cfE = RepCfg(); cfE.DiagForceLethal = new List<(string Name, int Turn)> { (d.AllyName, ft) };
+                var rE = new SiegeBattleSimulator(777).Simulate(cfE);
+                var dE = rE.Deaths.LastOrDefault(x => x.AllyName == d.AllyName);
+                early.Add($"T{ft}에 {rE.TotalScore - rep.TotalScore:+#,0;-#,0}{(dE != null ? $" (T{dE.Turn} 사망)" : " (생존)")}");
+            }
+            if (early.Count > 0) sb.AppendLine($"    일찍 치명타를 맞는다면: {string.Join(" / ", early)}");
+        }
+        if (rep.Deaths.Count > 1)
+        {
+            var cfAll = RepCfg(); cfAll.DiagImmortalAllies = rep.Deaths.Select(d => d.AllyName).ToHashSet();
+            var rAll = new SiegeBattleSimulator(777).Simulate(cfAll);
+            sb.AppendLine($"  전원 안 죽었다면 {rAll.TotalScore:N0} ({rAll.TotalScore - rep.TotalScore:+#,0;-#,0})");
+        }
+    }
     sb.AppendLine();
     sb.AppendLine("──── 공격력 · 속공 · 치명/약점 (전투 시작 시점 — 상시 패시브 포함, 턴제 버프 제외) ────");
     for (int i = 0; i < fin.Party.Count; i++)

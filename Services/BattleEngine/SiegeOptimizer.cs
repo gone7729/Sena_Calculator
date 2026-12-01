@@ -251,6 +251,9 @@ namespace GameDamageCalculator.Services.BattleEngine
         public List<(string Name, int Turn)> DiagForceLethal { get; set; }
         // 아군 스킬 쿨 안전 여유(초) — SiegeBattleConfig.AllyCooldownMargin 전달. 0이면 기존 동작.
         public double AllyCooldownMargin { get; set; }
+        // [시간 모델·진단] 적 스킬 쿨을 시전 시작부터 카운트 — SiegeBattleConfig.EnemyCooldownFromCastStart 전달.
+        public bool EnemyCooldownFromCastStart { get; set; }
+        public bool EnemySkill1CooldownFromCastStart { get; set; } = true;   // 기본 = SiegeBattleConfig와 같음
     }
 
     /// <summary>탐색 중 평가된 후보 1건(SiegeOptimizerConfig.OnTrial). Team = 진형 번호 순, IsBackPosition = 그 후보의 자리.</summary>
@@ -2694,6 +2697,8 @@ namespace GameDamageCalculator.Services.BattleEngine
             DiagForceLethal = config.DiagForceLethal,
             CritSampleSeed = config.CritSampleSeed,
             AllyCooldownMargin = config.AllyCooldownMargin,
+            EnemyCooldownFromCastStart = config.EnemyCooldownFromCastStart,
+            EnemySkill1CooldownFromCastStart = config.EnemySkill1CooldownFromCastStart,
         };
 
         /// <summary>장착된 장비의 세트·메인옵 값·부옵 값을 사람이 읽기 쉬운 문자열로.</summary>

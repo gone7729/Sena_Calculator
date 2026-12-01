@@ -17,6 +17,9 @@ namespace GameDamageCalculator.Models
         public Dictionary<int, PassiveTranscend> TranscendBonuses { get; set; } = new();
 
         /// <summary>티어별 패시브. 우선순위: 각성(2) > 강화(1) > 기본(0). 각성 미입력이면 종전 동작.</summary>
+        // 각성 단계(key 2 = 각성+강화 최종값)는 isAwakened로 고른다. 아래 상시·조건부 버프/디버프 조회도 같은 플래그를 받는다 —
+        //   2026-12-01 이전엔 조회 메서드가 isEnhanced만 넘겨, 각성 영웅의 상시 패시브가 강화 단계 값으로 스탯에 들어갔다
+        //   (선란 파티 공격력 19→25, 윤건 치확·약확 27/32→50/50 등 10명).
         public PassiveLevelData GetLevelData(bool isEnhanced, bool isAwakened = false)
         {
             if (isAwakened && LevelData.TryGetValue(2, out var awaken)) return awaken;
@@ -67,12 +70,12 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 티어별 최대 스택. 우선순위: 초월 오버라이드 > 레벨별 > Passive.MaxStacks
         /// </summary>
-        public int GetMaxStacks(bool isEnhanced, int transcendLevel)
+        public int GetMaxStacks(bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             var transcend = GetTranscendBonus(transcendLevel);
             if (transcend.MaxStacksOverride.HasValue) return transcend.MaxStacksOverride.Value;
 
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
             if (levelData.MaxStacks > 0) return levelData.MaxStacks;
 
             return MaxStacks;
@@ -81,10 +84,10 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 상시 버프 (Self + Party 모두 포함, 새 Effects + 레거시 필드 모두 확인)
         /// </summary>
-        public PermanentBuff GetTotalSelfBuff(bool isEnhanced, int transcendLevel)
+        public PermanentBuff GetTotalSelfBuff(bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             var result = new PermanentBuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             // 새 Effects에서 Self + Party 상시 버프 추출
             if (levelData.Effects != null && levelData.Effects.Count > 0)
@@ -93,6 +96,7 @@ namespace GameDamageCalculator.Models
                 {
                     if (e.Type == Effects.PersistentEffectType.Buff && !e.IsConditional
                         && (e.Target == Effects.EffectTarget.Self || e.Target == Effects.EffectTarget.Party)
+                        && e.TargetSelector == null   // 선정형(공격력 높은 아군 N명, 자신 제외)은 시뮬레이터가 수령자를 정한다
                         && e.Buff != null)
                         result.Add(e.Buff);
                 }
@@ -109,10 +113,10 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 턴제 버프 (조건부, Self + Party 모두 포함)
         /// </summary>
-        public TimedBuff GetConditionalSelfBuff(bool isEnhanced, int transcendLevel)
+        public TimedBuff GetConditionalSelfBuff(bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             var result = new TimedBuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             if (levelData.Effects != null && levelData.Effects.Count > 0)
             {
@@ -140,10 +144,10 @@ namespace GameDamageCalculator.Models
             => targetClasses == null || targetClasses.Length == 0
                || recipientClass == null || System.Array.IndexOf(targetClasses, recipientClass) >= 0;
 
-        public PermanentBuff GetPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null)
+        public PermanentBuff GetPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null, bool isAwakened = false)
         {
             var result = new PermanentBuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             if (levelData.Effects != null && levelData.Effects.Count > 0)
             {
@@ -151,6 +155,7 @@ namespace GameDamageCalculator.Models
                 {
                     if (e.Type == Effects.PersistentEffectType.Buff && !e.IsConditional
                         && e.Target == Effects.EffectTarget.Party && e.Buff != null
+                        && e.TargetSelector == null   // 선정형은 BattleSimulator.SelectorPartyBuffsFor가 수령자에게만 준다
                         && ClassMatches(e.TargetClasses, recipientClass))   // 직업 제한(예: 오를리 마법형 한정)
                         result.Add(e.Buff);
                 }
@@ -166,10 +171,10 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 아군용 턴제 버프 (조건부 PartyBuff)
         /// </summary>
-        public TimedBuff GetConditionalPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null)
+        public TimedBuff GetConditionalPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null, bool isAwakened = false)
         {
             var result = new TimedBuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             if (levelData.Effects != null && levelData.Effects.Count > 0)
             {
@@ -191,10 +196,10 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 상시 디버프
         /// </summary>
-        public PermanentDebuff GetDebuff(bool isEnhanced, int transcendLevel)
+        public PermanentDebuff GetDebuff(bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             var result = new PermanentDebuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             if (levelData.Effects != null && levelData.Effects.Count > 0)
             {
@@ -215,10 +220,10 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 턴제 디버프 (조건부)
         /// </summary>
-        public TimedDebuff GetConditionalDebuff(bool isEnhanced, int transcendLevel)
+        public TimedDebuff GetConditionalDebuff(bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             var result = new TimedDebuff();
-            var levelData = GetLevelData(isEnhanced);
+            var levelData = GetLevelData(isEnhanced, isAwakened);
 
             if (levelData.Effects != null && levelData.Effects.Count > 0)
             {

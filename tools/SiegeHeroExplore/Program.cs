@@ -14,6 +14,9 @@ using GameDamageCalculator.Services.BattleEngine;
 //   전수 조합(125C5 ≈ 2.3억)은 불가 → 단계형:
 //   [A] 기준 팀(results/siege/siege_{요일}_12초월_윈디.json의 팀) 기어를 1회 잡고,
 //       한 자리씩 DB 전 영웅으로 교체 → 교체 영웅만 기어 탐색 + 짧은 빔(진형·후열은 기준 고정) = 스크리닝 점수.
+//   [A3] 메인딜러가 바뀌는 교체(상위 `연결=K`명, 기본 2)는 그 딜러를 넣은 채로 나머지 자리를 전 영웅으로 다시 거른다(타입 연결).
+//       물리 취약·물리 공격력·물리 피해 증가처럼 타입별 버프·디버프가 있어 지원 영웅의 가치는 메인딜러의 공격 타입에 달려 있다
+//       (2026-12-01 유저). [A1]은 기준 팀 메인딜러 옆에서만 재므로 기준이 마법 딜러면 물리 취약 영웅(일요일 헤브니아)이 잘렸다.
 //   [B] 상위 교체들을 서로 다른 자리끼리 2명 교체로 조합해 같은 방식으로 재평가.
 //   [C] 상위 팀만 배치와 같은 정식 탐색(전원 기어·진형·자리·빔·좌표상승) — "정식N" 인자로 개수 지정.
 //   각성 보유 영웅은 각성 상태(IsAwakened)로 평가 (고스펙 가정).
@@ -22,7 +25,7 @@ using GameDamageCalculator.Services.BattleEngine;
 //     단 그 요일 적 상태이상의 파티 면역 보유자(월 지크·수 라이언 등)는 유지. 지원형·방어형은 딜이 본업이 아니라 유지(목~토 비스킷).
 //   기준=a,b,c,d,e — 기준 팀을 저장된 공식 결과 대신 직접 지정(교체 탐색은 기준 팀 주변만 보므로, 기준을 바꿔 다른 이웃을 본다).
 //     결과 파일은 explore_..._기준-a-b-c-d-e.txt 로 따로 저장.
-// 사용: dotnet run -c Release -- 화요일 [limitN] [정식N] [전체] [각성기끔] [기준=a,b,c,d,e]
+// 사용: dotnet run -c Release -- 화요일 [limitN] [정식N] [전체] [각성기끔] [기준=a,b,c,d,e] [연결=K]
 // ============================================================================
 Console.OutputEncoding = Encoding.UTF8;
 string day = args.FirstOrDefault(a => a.EndsWith("요일")) ?? "화요일";
@@ -38,7 +41,7 @@ var stage = EnemyDb.SiegeStages[day];
 //   스킬 턴마다 쓸 수 있다(쥬다스 「심판의 날」 연속 시전으로 팀 점수의 70%+). 게이지 모델 전까지의 하한 평가용.
 bool noAwkSkill = args.Contains("각성기끔");
 if (noAwkSkill)
-    foreach (var c in CharacterDb.Characters) c.Skills?.RemoveAll(s => s.SkillType == SkillType.Awaken);
+    foreach (var c in CharacterDb.Characters) c.Skills?.RemoveAll(s => s.SkillType == SkillType.Awaken || s.IsTransformOnly);   // 변신 전용 스킬(델론즈)도 게이지가 차야 쓰므로 함께 뺀다
 
 BattleCharacter Hero(int id)
 {
@@ -69,7 +72,7 @@ SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation
     {
         FixedMembers = team, Candidates = new List<BattleCharacter>(), PartySize = 5, SiegeStage = stage,
         AllyPet = PetDb.GetByName("윈디"), PetStar = 6, PetEnhance = 3, PetOptionAtkRate = 72, MaxTurns = 70,
-        AutoEquip = true, SearchExclusiveWeapon = true, FloorFirstGear = true, AllyDeathPenalty = 1_000_000,
+        AutoEquip = true, SearchExclusiveWeapon = true, FloorFirstGear = true, AllyDeathPenalty = 0,   // 사망은 고정 감점 없이 점수로만 (2026-12-01 유저)
         OptimizeRotation = true,
     };
     if (full)
@@ -78,7 +81,6 @@ SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation
         cfg.EnableSurvivalRings = true; cfg.RotationBeamWidth = 10; cfg.RotationMaxDepth = 36; cfg.CoordinateAscentGear = true;
         cfg.CounterattackSearchSeeds = day == "금요일" ? 10 : day == "일요일" ? 4 : 1;
         cfg.EvalSeeds = day == "일요일" ? 16 : 1;
-        if (day == "일요일") cfg.AllyDeathPenalty = 0;
     }
     else
     {
@@ -228,11 +230,18 @@ if (args.Contains("자동만")) { Save(); return; }
 var beamJobs = Enumerable.Range(0, baseParty.Count)
     .SelectMany(slot => autoBag.Where(x => x.Slot == slot).OrderByDescending(x => x.Score).Take(TOP_AUTO)).ToList();
 var single = new System.Collections.Concurrent.ConcurrentBag<(int Slot, int HeroId, string Name, double Score, string Seat)>();
+// 교체별 스크리닝 결과의 메인딜러(딜 1위)·진형·후열 — [A3]가 쓴다.
+var a2Info = new System.Collections.Concurrent.ConcurrentDictionary<(int Slot, int HeroId), (string Top, string Form, List<string> Back)>();
 done = 0; ta.Restart();
 Parallel.ForEach(beamJobs, po, job =>
 {
     var team = SwapTeam(job.Slot, job.HeroId, out var back);
-    try { double sc = Screen(team, back, out var sr, free: true); single.Add((job.Slot, job.HeroId, job.Name, sc, Seat(sr))); }
+    try
+    {
+        double sc = Screen(team, back, out var sr, free: true); single.Add((job.Slot, job.HeroId, job.Name, sc, Seat(sr)));
+        a2Info[(job.Slot, job.HeroId)] = (sr.BestResult?.CharacterResults.OrderByDescending(c => c.TotalDamage).FirstOrDefault()?.CharacterName,
+            sr.BestFormation, (sr.BestBackRow ?? new List<string>()).ToList());
+    }
     catch (Exception ex) { lock (log) Out($"  [오류] {job.Name}: {ex.Message}"); }
     int d = System.Threading.Interlocked.Increment(ref done);
     if (d % 10 == 0) Console.WriteLine($"  … 빔 {d}/{beamJobs.Count}건 ({ta.Elapsed.TotalMinutes:F1}분)");
@@ -246,6 +255,71 @@ for (int slot = 0; slot < baseParty.Count; slot++)
 var improving = single.Where(x => x.Score > baseScreen).OrderByDescending(x => x.Score).ToList();
 Out($"  기준 초과 교체 {improving.Count}건: " + string.Join(", ", improving.Take(15).Select(x => $"{baseParty[x.Slot].Character.Name}→{x.Name} {x.Score:N0} [{x.Seat}]")));
 if (limit != int.MaxValue) { Save(); return; }
+
+// ---- [A3] 메인딜러가 바뀌는 교체: 그 딜러를 넣은 채로 나머지 자리를 다시 거른다 (타입 연결 — 머리말 참조)
+int linkK = int.TryParse(args.FirstOrDefault(a => a.StartsWith("연결="))?.Substring(3), out var lkv) ? lkv : 2;
+string baseMain = baseScreenRes.BestResult?.CharacterResults.OrderByDescending(c => c.TotalDamage).FirstOrDefault()?.CharacterName;
+var linked = new System.Collections.Concurrent.ConcurrentBag<(List<int> Ids, double Score, string Seat)>();
+var newMains = single.Where(x => a2Info.TryGetValue((x.Slot, x.HeroId), out var inf0) && inf0.Top == x.Name && x.Name != baseMain && x.Score > baseScreen * 0.9)
+    .OrderByDescending(x => x.Score).GroupBy(x => x.HeroId).Select(g => g.First()).Take(linkK).ToList();
+Out($"\n[A3] 기준 메인딜러 {baseMain} · 메인딜러가 바뀌는 교체 {newMains.Count}건: {string.Join(", ", newMains.Select(x => $"{baseParty[x.Slot].Character.Name}→{x.Name}"))}");
+foreach (var nm in newMains)
+{
+    var inf = a2Info[(nm.Slot, nm.HeroId)];
+    var tl = Stopwatch.StartNew();
+    List<BattleCharacter> TeamD(int slot2, int hid2, out List<string> back)
+    {
+        var team = baseParty.Select(Clone).ToList();
+        team[nm.Slot] = HeroS(nm.HeroId);
+        back = inf.Back.ToList();
+        if (slot2 >= 0)
+        {
+            var h = HeroS(hid2);
+            string old = team[slot2].Character.Name;
+            team[slot2] = h;
+            back = back.Select(n => n == old ? h.Character.Name : n).ToList();
+        }
+        return team;
+    }
+    double ScreenAt(List<BattleCharacter> team, List<string> back)
+        => new SiegeOptimizer().Optimize(Cfg(team, full: false, inf.Form, back, true, Math.Max(1, a1Width))).BestScore;
+    double refD = ScreenAt(TeamD(-1, 0, out var backD), backD);
+    var bagD = new System.Collections.Concurrent.ConcurrentBag<(int Slot, int HeroId, string Name, double Score)>();
+    var jobsD = Enumerable.Range(0, baseParty.Count).Where(sl => sl != nm.Slot)
+        .SelectMany(sl => pool.Where(h => h != nm.HeroId).Select(h => (Slot: sl, HeroId: h))).ToList();
+    int doneD = 0;
+    Parallel.ForEach(jobsD, po, job =>
+    {
+        var team = TeamD(job.Slot, job.HeroId, out var back);
+        try { bagD.Add((job.Slot, job.HeroId, team[job.Slot].Character.Name, ScreenAt(team, back))); }
+        catch (Exception ex) { lock (log) Out($"  [오류] {nm.Name}+{team[job.Slot].Character.Name}: {ex.Message}"); }
+        int d = System.Threading.Interlocked.Increment(ref doneD);
+        if (d % 50 == 0) Console.WriteLine($"  … {nm.Name} 재거름 {d}/{jobsD.Count}건 ({tl.Elapsed.TotalMinutes:F1}분)");
+    });
+    Out($"  ▷ {nm.Name}({baseParty[nm.Slot].Character.Name} 자리, {inf.Form} 후열 {string.Join("+", inf.Back)}) 넣고 재거름 {bagD.Count}건 — {nm.Name} 팀 거름 점수 {refD:N0} · {tl.Elapsed.TotalMinutes:F1}분");
+    foreach (int sl in Enumerable.Range(0, baseParty.Count).Where(sl => sl != nm.Slot))
+    {
+        Out($"    {baseParty[sl].Character.Name} 자리 상위: " + string.Join(" / ", bagD.Where(x => x.Slot == sl).OrderByDescending(x => x.Score).Take(8).Select(x => $"{x.Name} {x.Score / refD * 100:F0}%")));
+        lock (log) log.AppendLine($"    [A3 전체] {nm.Name} 팀 · {baseParty[sl].Character.Name} 자리: " + string.Join(" / ", bagD.Where(x => x.Slot == sl)
+            .OrderByDescending(x => x.Score).Select((x, i) => $"{i + 1}.{x.Name} {x.Score / refD * 100:F0}%")));
+    }
+    // 그 딜러 팀의 거름 점수를 넘는 교체(자리별 상위 3)를 [A2]와 같은 빔(진형·후열 자유)으로 재평가 → [C] 후보에 합류
+    var promo = Enumerable.Range(0, baseParty.Count).Where(sl => sl != nm.Slot)
+        .SelectMany(sl => bagD.Where(x => x.Slot == sl && x.Score > refD).OrderByDescending(x => x.Score).Take(3)).ToList();
+    var mine = new System.Collections.Concurrent.ConcurrentBag<(string Desc, double Score, string Seat)>();
+    Parallel.ForEach(promo, po, pm =>
+    {
+        var team = TeamD(pm.Slot, pm.HeroId, out var back);
+        try
+        {
+            double sc = Screen(team, back, out var sr, free: true);
+            linked.Add((team.Select(t => t.Character.Id).ToList(), sc, Seat(sr)));
+            mine.Add(($"{baseParty[pm.Slot].Character.Name}→{pm.Name}", sc, Seat(sr)));
+        }
+        catch (Exception ex) { lock (log) Out($"  [오류] {nm.Name}+{pm.Name}: {ex.Message}"); }
+    });
+    Out($"    빔 재평가 {mine.Count}건: " + string.Join(", ", mine.OrderByDescending(x => x.Score).Take(8).Select(x => $"{x.Desc} {x.Score:N0}({x.Score / baseScreen * 100:F0}%) [{x.Seat}]")));
+}
 
 // ---- [B] 2자리 교체 (서로 다른 자리, 상위 교체끼리)
 var topPerSlot = Enumerable.Range(0, baseParty.Count)
@@ -275,6 +349,7 @@ foreach (var d in doubles.OrderByDescending(d => d.Score).Take(8))
 // ---- [C] 상위 팀 정식 탐색
 var cands = single.Select(x => { var ids = baseIds.ToList(); ids[x.Slot] = x.HeroId; return (Ids: ids, x.Score); })
     .Concat(doubles.Select(d => (d.Ids, d.Score)))
+    .Concat(linked.Select(d => (d.Ids, d.Score)))
     .OrderByDescending(x => x.Score)   // 기준 초과 필터 없음: 스크리닝은 교체 영웅에 범용 전용·프록시 기어라 불리 → 상위 N팀을 정식으로 재판정
     .GroupBy(x => string.Join(",", x.Ids.OrderBy(i => i))).Select(g => g.First())
     .Take(fullN).ToList();

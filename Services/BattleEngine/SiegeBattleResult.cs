@@ -89,6 +89,9 @@ namespace GameDamageCalculator.Services.BattleEngine
         public int Turn { get; set; }
         public double Elapsed { get; set; }
         public string AllyName { get; set; }
+        // 사망 시점까지 지나간 아군 스킬턴 수 / 사망 뒤 남아 있던 아군 스킬턴 수(전투 종료 시 채움) — 사망 영향 보고용.
+        public int AllySkillTurnsDone { get; set; }
+        public int AllySkillTurnsLeft { get; set; }
         public string Cause { get; set; }   // 가해 적 + 스킬 (예: "스파이크 혹한의 일격(추가타)")
     }
 

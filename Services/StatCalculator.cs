@@ -18,6 +18,7 @@ namespace GameDamageCalculator.Services
         public int TranscendLevel { get; set; }
         public bool IsSkillEnhanced { get; set; }
         public bool IsPassiveConditionMet { get; set; }
+        public bool IsAwakened { get; set; }   // 각성 단계 패시브(자버프) 사용
 
         // 장비
         public IEnumerable<Equipment> Equipments { get; set; }
@@ -441,14 +442,14 @@ namespace GameDamageCalculator.Services
 
             // 상시 자버프 (지속)
             var permanentBuff = input.Character.Passive.GetTotalSelfBuff(
-                input.IsSkillEnhanced, input.TranscendLevel);
+                input.IsSkillEnhanced, input.TranscendLevel, input.IsAwakened);
             if (permanentBuff != null) permanent.Add(permanentBuff);
 
             // 턴제 자버프 (조건 충족 시)
             if (input.IsPassiveConditionMet)
             {
                 var timedBuff = input.Character.Passive.GetConditionalSelfBuff(
-                    input.IsSkillEnhanced, input.TranscendLevel);
+                    input.IsSkillEnhanced, input.TranscendLevel, input.IsAwakened);
                 if (timedBuff != null) timed.Add(timedBuff);
             }
 

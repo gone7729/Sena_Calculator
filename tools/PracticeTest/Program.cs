@@ -210,7 +210,7 @@ if (runReplay)
     {
         var rcfg = new SiegeBattleConfig { AllyParty = team, FormationName = FORMATION, SiegeStage = EnemyDb.SiegeStages[day],
             AllyPet = pet, PetStar = petStar, PetEnhance = petEnh, PetOptionAtkRate = petAtk, MaxTurns = 70,
-            RotationPlan = uplan, AllyDeathPenalty = 1_000_000, RecordFeasibility = true, DiagForceCritWeak = force, BasicAttackSeconds = basicSec, AllySkill1Seconds = a1s, AllySkill2Seconds = a2s, EnemySkill1Seconds = e1s, EnemySkill2Seconds = e2s, EnemySkillReadyAtTurnStart = enemyStart, OwnCooldownFromCastStart = ownStart,
+            RotationPlan = uplan, AllyDeathPenalty = 1_000_000, RecordFeasibility = true, DiagForceCritWeak = force, BasicAttackSeconds = basicSec, AllySkill1Seconds = a1s, AllySkill2Seconds = a2s, EnemySkill1Seconds = e1s, EnemySkill2Seconds = e2s, EnemySkillReadyAtTurnStart = enemyStart, OwnCooldownFromCastStart = ownStart, EnemyCooldownFromCastStart = args.Contains("ecaststart"), EnemySkill1CooldownFromCastStart = !args.Contains("e1end"),
             InGameBuffTargeting = args.Contains("ingame") };
         var rr = new SiegeBattleSimulator(seedArg).Simulate(rcfg);
         Console.WriteLine($"\n\n########## 유저 로테 재생 · {(force ? "치명·약점 항상 발동(상한)" : "치명·약점 기댓값(시뮬 기본)")} ##########");
@@ -371,7 +371,7 @@ SiegeBattleConfig Cfg(List<RotationDecision> plan) => new()
 {
     AllyParty = team, FormationName = FORMATION, SiegeStage = stage,
     AllyPet = pet, PetStar = petStar, PetEnhance = petEnh, PetOptionAtkRate = petAtk, MaxTurns = 70,
-    RotationPlan = plan, AllyDeathPenalty = 1_000_000, RecordFeasibility = plan != null, AllyCooldownMargin = cdMargin, BasicAttackSeconds = basicSec, AllySkill1Seconds = a1s, AllySkill2Seconds = a2s, EnemySkill1Seconds = e1s, EnemySkill2Seconds = e2s, EnemySkillReadyAtTurnStart = enemyStart, OwnCooldownFromCastStart = ownStart,
+    RotationPlan = plan, AllyDeathPenalty = 1_000_000, RecordFeasibility = plan != null, AllyCooldownMargin = cdMargin, BasicAttackSeconds = basicSec, AllySkill1Seconds = a1s, AllySkill2Seconds = a2s, EnemySkill1Seconds = e1s, EnemySkill2Seconds = e2s, EnemySkillReadyAtTurnStart = enemyStart, OwnCooldownFromCastStart = ownStart, EnemyCooldownFromCastStart = args.Contains("ecaststart"), EnemySkill1CooldownFromCastStart = !args.Contains("e1end"),
     InGameBuffTargeting = args.Contains("ingame"),
 };
 

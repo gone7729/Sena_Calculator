@@ -14,6 +14,8 @@ namespace GameDamageCalculator.Models.Effects
         // Character.Type 문자열 매칭 (예: "공격형", "만능형", "마법형", "지원형", "방어형")
         public string[] TargetClasses { get; set; }
         public TargetSelector? TargetSelector { get; set; }  // 대상 선정 기준 (공격력 높은 아군·생명력 낮은 아군 등). null이면 기본
+        // TargetSelector로 고르는 인원 수 (예: 헤브니아 각성 "공격력이 가장 높은 아군 2명(자신 제외)" = 2). 상시 버프의 선정은 자신 제외.
+        public int SelectorCount { get; set; } = 1;
         public bool SameRowOnly { get; set; }                // Party 대상 중 패시브 보유자와 같은 열(전/후열)만 ("자신과 동일 열 아군")
         // 패시브 상시 보호막(트리거 없음)의 발동 시점: false = 전투 시작 1회, true = 매 라운드 진입 ("(라운드당 1회 발동)" — 리나·엘리시아·녹스 각성·메이)
         public bool RefreshEachRound { get; set; }

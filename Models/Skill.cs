@@ -61,6 +61,9 @@ namespace GameDamageCalculator.Models
 
         /// <summary>이 스킬이 각성 전용인지 (각성 상태에서만 사용 가능).</summary>
         public bool IsAwakenOnly => SkillType == SkillType.Awaken;
+        // 변신 중에만 쓰는 스킬 (델론즈: 각성 게이지가 모두 차면 변신하고, 변신하면 스킬이 바뀐다 — 유저 2026-12-01).
+        //   각성 게이지가 미모델이라 변신 시점을 알 수 없다 → `각성기끔` 설정에서는 각성기와 함께 뺀다.
+        public bool IsTransformOnly { get; set; }
 
         // 초월별 추가 효과
         public Dictionary<int, SkillTranscend> TranscendBonuses { get; set; } = new();

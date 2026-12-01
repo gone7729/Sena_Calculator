@@ -55,6 +55,8 @@ namespace GameDamageCalculator.Services.BattleEngine
         public double EnemySkill1Seconds { get; set; } = 3.1;
         public double EnemySkill2Seconds { get; set; } = 4.0;
         public bool EnemySkillReadyAtTurnStart { get; set; }
+        public bool EnemyCooldownFromCastStart { get; set; }
+        public bool EnemySkill1CooldownFromCastStart { get; set; }
         // 턴 시작(평타 前) 시점 적 스킬 쿨 스냅샷 (EnemySkillReadyAtTurnStart용). null = 스냅샷 없음(진입 스킬턴 등).
         public Dictionary<(int EnemyId, SkillType Skill), double> EnemyCdAtTurnStart { get; set; }
         public bool OwnCooldownFromCastStart { get; set; }      // 자기 쿨 카운트 시작: true=시전 시작 / false=시전 완료 후

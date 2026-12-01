@@ -116,6 +116,49 @@ namespace GameDamageCalculator.Services.BattleEngine
         /// 공성전 등 다른 시뮬레이터에서도 아군 스탯 초기화에 재사용 (public).
         /// </summary>
         public CharacterBattleState InitializeCharacterState(BattleConfig config, BattleCharacter battleChar, int index)
+            => InitializeCharacterStateCore(config, battleChar, index, SelectorPartyBuffsFor(config, index));
+
+        /// <summary>
+        /// 선정형 상시 파티 버프 — "공격력이 가장 높은 아군 N명(자신 제외)"에게만 주는 패시브 버프
+        ///   (헤브니아 각성 「마법 포착」: 공격력 높은 아군 2명 물리 공격력 +31%[상시]. 2026-12-01 DB 누락 보정).
+        ///   순위는 그 버프 없이 계산한 전투 시작 공격력(보유자 제외, 동률은 자리 순). 수령자면 상시 파티 버프 묶음에 넣어
+        ///   다른 상시 버프와 같은 규칙(묶음 내 MaxMerge)으로 스탯에 반영된다. 해당 패시브가 없으면 null(추가 비용 없음).
+        /// </summary>
+        private List<BattleEffect> SelectorPartyBuffsFor(BattleConfig config, int index)
+        {
+            List<BattleEffect> result = null;
+            if (config?.AllyParty == null) return null;
+            for (int j = 0; j < config.AllyParty.Count; j++)
+            {
+                if (j == index) continue;   // 자신 제외
+                if (config.InactivePartyIndices != null && config.InactivePartyIndices.Contains(j)) continue;   // 보유자 사망 중
+                var owner = config.AllyParty[j];
+                var effs = owner?.Character?.Passive?.GetLevelData(owner.IsSkillEnhanced, owner.IsAwakened)?.Effects;
+                if (effs == null) continue;
+                for (int k = 0; k < effs.Count; k++)
+                {
+                    var e = effs[k];
+                    if (e.Type != PersistentEffectType.Buff || e.Buff == null || e.ApplyMode != ApplyMode.Immediate || e.IsConditional) continue;
+                    if (e.Target != EffectTarget.Party || e.TargetSelector != TargetSelector.HighestAtkAlly) continue;
+                    int n = System.Math.Max(1, e.SelectorCount);
+                    var top = Enumerable.Range(0, config.AllyParty.Count)
+                        .Where(i => i != j && config.AllyParty[i]?.Character != null
+                                    && !(config.InactivePartyIndices?.Contains(i) ?? false))   // 죽은 아군은 수령 순위에서 제외
+                        .Select(i => (Idx: i, Atk: InitializeCharacterStateCore(config, config.AllyParty[i], i, null).FinalAtk))
+                        .OrderByDescending(x => x.Atk).ThenBy(x => x.Idx).Take(n).Select(x => x.Idx).ToList();
+                    if (!top.Contains(index)) continue;
+                    (result ??= new List<BattleEffect>()).Add(new BattleEffect
+                    {
+                        Id = $"passive_party_sel:{owner.Character.Name}:{k}", SourceName = owner.Character.Name,
+                        Category = EffectCategory.PassivePartyBuff, Target = EffectTarget.Party,
+                        MergeStrategy = MergeStrategy.MaxMerge, IsPermanent = true, BuffValues = e.Buff,
+                    });
+                }
+            }
+            return result;
+        }
+
+        private CharacterBattleState InitializeCharacterStateCore(BattleConfig config, BattleCharacter battleChar, int index, List<BattleEffect> selectorBuffs)
         {
             // 장비 세트 정보 추출
             var loadout = battleChar.Equipment;
@@ -129,6 +172,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             var partyEffects = new EffectManager();
             partyEffects.AddEffects(EffectConverter.FromBuffConfigs(
                 partyBuffConfigs, config.AllyPet, config.PetStar, config.PetEnhance, battleChar.Character.Type));
+            if (selectorBuffs != null) partyEffects.AddEffects(selectorBuffs);   // 선정형 상시 파티 버프(수령자일 때만)
             var (partyPerm, partyTimed, partyPet) = partyEffects.GetSeparatedBuffs();
             var totalDebuffs = partyEffects.GetTotalDebuffs();
 
@@ -145,6 +189,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 Character = battleChar.Character,
                 TranscendLevel = battleChar.TranscendLevel,
                 IsSkillEnhanced = battleChar.IsSkillEnhanced,
+                IsAwakened = battleChar.IsAwakened,
                 IsPassiveConditionMet = battleChar.IsPassiveConditionMet,
                 Equipments = loadout?.GetEquipments(),
                 EquipSets = activeSets,
@@ -216,6 +261,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             for (int i = 0; i < config.AllyParty.Count; i++)
             {
                 if (i == excludeIndex) continue;
+                if (config.InactivePartyIndices != null && config.InactivePartyIndices.Contains(i)) continue;   // 사망 중 — 패시브 꺼짐
                 var bc = config.AllyParty[i];
 
                 // 패시브 버프
@@ -225,7 +271,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                     SkillName = null, // 패시브
                     IsBuff = true,
                     IsChecked = true,
-                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel)
+                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel), IsAwakened = bc.IsAwakened
                 });
 
                 // 패시브 디버프
@@ -235,7 +281,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                     SkillName = null,
                     IsBuff = false,
                     IsChecked = true,
-                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel)
+                    Level = GetBuffLevel(bc.IsSkillEnhanced, bc.TranscendLevel), IsAwakened = bc.IsAwakened
                 });
             }
             return configs;
@@ -960,7 +1006,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 var effects = EffectConverter.FromPassive(
                     passive, ally.Source.Character.Name,
                     ally.Source.IsSkillEnhanced, ally.Source.TranscendLevel,
-                    ally.Source.IsPassiveConditionMet);
+                    ally.Source.IsPassiveConditionMet, ally.Source.IsAwakened);
 
                 foreach (var effect in effects)
                 {

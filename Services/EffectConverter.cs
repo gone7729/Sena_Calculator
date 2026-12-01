@@ -21,12 +21,12 @@ namespace GameDamageCalculator.Services
         public static List<BattleEffect> FromPassive(
             Passive passive, string characterName,
             bool isEnhanced, int transcendLevel,
-            bool isConditionMet)
+            bool isConditionMet, bool isAwakened = false)
         {
             var effects = new List<BattleEffect>();
             if (passive == null) return effects;
 
-            var levelData = passive.GetLevelData(isEnhanced);
+            var levelData = passive.GetLevelData(isEnhanced, isAwakened);
 
             // 새 Effects 리스트가 있으면 우선 사용
             if (levelData.Effects != null && levelData.Effects.Count > 0)
@@ -45,7 +45,7 @@ namespace GameDamageCalculator.Services
             // === 레거시 필드 변환 ===
 
             // 상시 자버프
-            var selfBuff = passive.GetTotalSelfBuff(isEnhanced, transcendLevel);
+            var selfBuff = passive.GetTotalSelfBuff(isEnhanced, transcendLevel, isAwakened);
             if (selfBuff != null && !IsEmpty(selfBuff))
             {
                 effects.Add(new BattleEffect
@@ -61,7 +61,7 @@ namespace GameDamageCalculator.Services
             }
 
             // 상시 파티버프
-            var partyBuff = passive.GetPartyBuff(isEnhanced, transcendLevel);
+            var partyBuff = passive.GetPartyBuff(isEnhanced, transcendLevel, null, isAwakened);
             if (partyBuff != null && !IsEmpty(partyBuff))
             {
                 effects.Add(new BattleEffect
@@ -77,7 +77,7 @@ namespace GameDamageCalculator.Services
             }
 
             // 상시 디버프
-            var debuff = passive.GetDebuff(isEnhanced, transcendLevel);
+            var debuff = passive.GetDebuff(isEnhanced, transcendLevel, isAwakened);
             if (debuff != null && !IsEmptyDebuff(debuff))
             {
                 effects.Add(new BattleEffect
@@ -95,7 +95,7 @@ namespace GameDamageCalculator.Services
             // 조건부 효과
             if (isConditionMet)
             {
-                var condSelf = passive.GetConditionalSelfBuff(isEnhanced, transcendLevel);
+                var condSelf = passive.GetConditionalSelfBuff(isEnhanced, transcendLevel, isAwakened);
                 if (condSelf != null && !IsEmpty(condSelf))
                 {
                     effects.Add(new BattleEffect
@@ -111,7 +111,7 @@ namespace GameDamageCalculator.Services
                     });
                 }
 
-                var condParty = passive.GetConditionalPartyBuff(isEnhanced, transcendLevel);
+                var condParty = passive.GetConditionalPartyBuff(isEnhanced, transcendLevel, null, isAwakened);
                 if (condParty != null && !IsEmpty(condParty))
                 {
                     effects.Add(new BattleEffect
@@ -127,7 +127,7 @@ namespace GameDamageCalculator.Services
                     });
                 }
 
-                var condDebuff = passive.GetConditionalDebuff(isEnhanced, transcendLevel);
+                var condDebuff = passive.GetConditionalDebuff(isEnhanced, transcendLevel, isAwakened);
                 if (condDebuff != null && !IsEmptyDebuff(condDebuff))
                 {
                     effects.Add(new BattleEffect
@@ -575,7 +575,7 @@ namespace GameDamageCalculator.Services
                     if (config.IsBuff)
                     {
                         // 패시브 파티버프 (상시)
-                        var partyBuff = character.Passive?.GetPartyBuff(isEnhanced, transcendLevel, recipientClass);
+                        var partyBuff = character.Passive?.GetPartyBuff(isEnhanced, transcendLevel, recipientClass, config.IsAwakened);
                         if (partyBuff != null && !IsEmpty(partyBuff))
                         {
                             effects.Add(new BattleEffect
@@ -591,7 +591,7 @@ namespace GameDamageCalculator.Services
                         }
 
                         // 패시브 파티버프 (조건부)
-                        var condPartyBuff = character.Passive?.GetConditionalPartyBuff(isEnhanced, transcendLevel, recipientClass);
+                        var condPartyBuff = character.Passive?.GetConditionalPartyBuff(isEnhanced, transcendLevel, recipientClass, config.IsAwakened);
                         if (condPartyBuff != null && !IsEmpty(condPartyBuff))
                         {
                             effects.Add(new BattleEffect
@@ -610,7 +610,7 @@ namespace GameDamageCalculator.Services
                     else
                     {
                         // 패시브 디버프 (상시)
-                        var debuff = character.Passive?.GetDebuff(isEnhanced, transcendLevel);
+                        var debuff = character.Passive?.GetDebuff(isEnhanced, transcendLevel, config.IsAwakened);
                         if (debuff != null && !IsEmptyDebuff(debuff))
                         {
                             effects.Add(new BattleEffect
@@ -626,7 +626,7 @@ namespace GameDamageCalculator.Services
                         }
 
                         // 패시브 디버프 (조건부)
-                        var condDebuff = character.Passive?.GetConditionalDebuff(isEnhanced, transcendLevel);
+                        var condDebuff = character.Passive?.GetConditionalDebuff(isEnhanced, transcendLevel, config.IsAwakened);
                         if (condDebuff != null && !IsEmptyDebuff(condDebuff))
                         {
                             effects.Add(new BattleEffect

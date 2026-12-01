@@ -19,6 +19,9 @@ namespace GameDamageCalculator.Services.BattleEngine
     public class SiegeBattleSimulator
     {
         private readonly BattleSimulator _baseSim = new();   // 아군 스탯 초기화 재사용
+        // 아군 스탯 스냅샷을 잡은 설정과 그때의 사망자 비트마스크 — 사망·부활로 바뀌면 RefreshAllySnapshots가 다시 잡는다.
+        private BattleConfig _allyInitConfig;
+        private int _snapDeadMask;
         private readonly DamageCalculator _damageCalc = new();
         private readonly Random _rng;
         private readonly int? _seed;
@@ -140,6 +143,8 @@ namespace GameDamageCalculator.Services.BattleEngine
                 AllySkill1Seconds = config.AllySkill1Seconds, AllySkill2Seconds = config.AllySkill2Seconds,
                 EnemySkill1Seconds = config.EnemySkill1Seconds, EnemySkill2Seconds = config.EnemySkill2Seconds,
                 EnemySkillReadyAtTurnStart = config.EnemySkillReadyAtTurnStart,
+                EnemyCooldownFromCastStart = config.EnemyCooldownFromCastStart,
+                EnemySkill1CooldownFromCastStart = config.EnemySkill1CooldownFromCastStart,
                 OwnCooldownFromCastStart = config.OwnCooldownFromCastStart,
                 TimeLedger = config.DiagTimeLedger ? new List<(int, double, string, double)>() : null,
             };
@@ -158,6 +163,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             };
             for (int i = 0; i < config.AllyParty.Count; i++)
                 state.AllyStates.Add(_baseSim.InitializeCharacterState(tempConfig, config.AllyParty[i], i));
+            _allyInitConfig = tempConfig; _snapDeadMask = 0;
             _partyTypes = config.AllyParty.Select(p => p?.Character?.Type).ToList();
             ApplyInitialPassiveStacks(state);   // 전투 시작 추가 중첩 (쥬다스: 자신 제외 아군 만능형 수만큼 물공 중첩)
             // DamageWeight는 Simulate의 2-패스에서 설정 (스카우팅 누적딜 기반). 스카우팅 패스에선 0(raw-atk 타게팅).
@@ -196,6 +202,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 t++;
                 roundTurn++;
                 state.CurrentTurn = t;
+                RefreshAllySnapshots(state);   // 사망·부활로 패시브 보유자 구성이 바뀌었으면 스냅샷 갱신(안전망)
                 _leak?.OnTurn(state.AllyStates.Where(a => a.IsDead).Select(a => a.Source.Character.Name));
                 LogEnrageTransition(state);   // 광폭화 단계 진입 시 1회 로그
                 if (config.DiagForceLethal != null)
@@ -209,7 +216,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                         if (fa.IsDead) fa.CurrentHp = 0;
                         Log(state, fn, true, ActionType.BuffApplied, "강제 치명(진단)", 0, $"{fn} 강제 치명 → {fr.Label} (HP {Math.Max(0, fa.CurrentHp):N0}/{fa.MaxHp:N0})");
                         if (fr.Survived && fr.Label == "부활") OnAllyRevived(state, fa);
-                        if (fa.IsDead) _deaths.Add(new SiegeDeathEvent { Turn = t, Elapsed = state.ElapsedSeconds, AllyName = fn, Cause = "강제 치명(진단)" });
+                        if (fa.IsDead) { _deaths.Add(new SiegeDeathEvent { Turn = t, Elapsed = state.ElapsedSeconds, AllyName = fn, Cause = "강제 치명(진단)", AllySkillTurnsDone = state.AllySkillTurnIndex }); RefreshAllySnapshots(state); }
                     }
 
                 // 적 스킬 사용 판정용 쿨 스냅샷(턴 시작 = 평타 前). 스킬턴 처리 후 해제.
@@ -619,10 +626,13 @@ namespace GameDamageCalculator.Services.BattleEngine
                     double enemyCd = GetActionDuration(skill, enemy: true);
                     Log(state, enemy.Source.Name, false, ActionType.BuffApplied, "쿨감", 0,
                         $"적 {skill.Name}({skill.SkillType}) 시전 → 시간경과 {enemyCd:0.##}초 → 전체 쿨 -{enemyCd:0.##}초 (경과 {state.ElapsedSeconds:F0}초)");
-                    AdvanceTime(state, enemyCd, $"[적스킬] {enemy.Source.Name} {skill.Name}");
-                    // 자기 쿨은 시전 완료 시점부터 카운트(자기 컷신 시간엔 자기 쿨 안 깎임) → AdvanceTime 後 set.
                     double cd = skill.GetCooldown(false, 0);
-                    if (cd > 0) enemy.SkillCooldowns[pri.SkillType] = cd;
+                    // 1스킬(컷신 없음)은 시전 시작부터 카운트: 쿨을 먼저 걸고 시간을 흘린다(시전 시간만큼 자기 쿨도 깎임) — SiegeBattleConfig 주석.
+                    bool cdFromStart = state.EnemyCooldownFromCastStart || (state.EnemySkill1CooldownFromCastStart && pri.SkillType == SkillType.Skill1);
+                    if (cdFromStart && cd > 0) enemy.SkillCooldowns[pri.SkillType] = cd;
+                    AdvanceTime(state, enemyCd, $"[적스킬] {enemy.Source.Name} {skill.Name}");
+                    // 2스킬(컷신)은 시전 완료 시점부터 카운트(자기 컷신 시간엔 자기 쿨 안 깎임) → AdvanceTime 後 set.
+                    if (!cdFromStart && cd > 0) enemy.SkillCooldowns[pri.SkillType] = cd;
 
                     // 스킬턴은 턴을 소모하지 않으므로 버프/디버프/DoT 턴 감소(tick) 없음 (게임 규칙 2-3).
                     //   효과 턴 감소는 기본공격(턴 소모) 시에만 — ExecuteBasicAttack의 TickEnemyAfterAction.
@@ -663,6 +673,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                         {
                             ProcessAttackStacks(state, ally, isSkill: false);   // 공격 발동형 스택 — 평타 2회마다 1회
                             ProcessAttackBuffs(state, ally, isSkill: false);    // 공격 발동형 아군 버프(지크 물공증) — 평타 2회마다
+                            ProcessAttackHeals(state, ally, isSkill: false);    // 공격 N회마다 회복(헤브니아 각성)
                             ProcessTriggeredFixedDamage(state, ally, isSkill: false);   // N회 공격마다 추가 피해(세인·여포·발리스타 등)
                             CountAttackForBuffExtend(state, ally);   // 공격 N회마다 자신의 턴제 버프 +1턴(쥬리)
                             TriggerAllyImmunity(state, ally);   // 기본공격 발동 → 면역 패시브 트리거(턴제 면역 갱신)
@@ -1696,8 +1707,9 @@ namespace GameDamageCalculator.Services.BattleEngine
                 _deaths.Add(new SiegeDeathEvent
                 {
                     Turn = state.CurrentTurn, Elapsed = state.ElapsedSeconds,
-                    AllyName = ally.Source.Character.Name, Cause = $"{srcName} {label}",
+                    AllyName = ally.Source.Character.Name, Cause = $"{srcName} {label}", AllySkillTurnsDone = state.AllySkillTurnIndex,
                 });
+            if (ally.IsDead) RefreshAllySnapshots(state);   // 죽은 영웅의 상시 패시브 제거
 
             // 아군 사망 → 「죽음의 경계」 보유 보스(델론즈)에 피해무효화[N회] 부여 (이후 아군 직격 N회 무효).
             if (ally.IsDead)
@@ -2027,8 +2039,9 @@ namespace GameDamageCalculator.Services.BattleEngine
             _deaths.Add(new SiegeDeathEvent
             {
                 Turn = state.CurrentTurn, Elapsed = state.ElapsedSeconds,
-                AllyName = ally.Source.Character.Name, Cause = cause,
+                AllyName = ally.Source.Character.Name, Cause = cause, AllySkillTurnsDone = state.AllySkillTurnIndex,
             });
+            RefreshAllySnapshots(state);   // 죽은 영웅의 상시 패시브 제거
             foreach (var en in state.Enemies)
                 if (en.Source.OnAllyDeathNullifyHits > 0)
                     en.NullifyHitsRemaining = en.Source.OnAllyDeathNullifyHits;
@@ -2220,6 +2233,76 @@ namespace GameDamageCalculator.Services.BattleEngine
         }
 
         /// <summary>라운드 시작 시: 아군 패시브의 적 대상 디버프 + 펫 디버프를 라운드 내 전체 적에 상시 적용.</summary>
+        /// <summary>
+        /// 아군이 죽거나 되살아나 "살아 있는 패시브 보유자" 구성이 바뀌면, 살아 있는 아군의 전투 스탯 스냅샷을 다시 잡는다.
+        ///   2026-12-01 유저: 영웅이 죽으면 그 영웅의 패시브 버프(약점공격확률·약점 피해 등)는 사라진다 — 걸어 둔 스킬 디버프는 남는다.
+        ///   이전엔 스냅샷(FinalAtk·DisplayStats)을 전투 시작에 한 번만 잡아, 죽은 영웅의 상시 파티 패시브가 끝까지 남았다.
+        ///   갱신: 공격력·방어력·표시 스탯(치확·치피·약확·약피·피증 등)·받피감·3단계 공격 버프 합. 최대 생명력은 바뀌면 맞추고
+        ///   현재 생명력이 넘치면 깎는다. 속공은 행동 순서가 전투 시작에 정해지므로 건드리지 않는다.
+        ///   죽은 보유자의 상시 패시브 적 디버프(비스킷 방깎 등)도 지우고, 되살아난 보유자 것은 다시 건다(패시브가 꺼지면 같이 꺼진다는 가정).
+        /// </summary>
+        private void RefreshAllySnapshots(SiegeBattleState state)
+        {
+            if (_allyInitConfig == null) return;
+            int mask = 0;
+            foreach (var a in state.AllyStates) if (a.IsDead) mask |= 1 << a.PartyIndex;
+            if (mask == _snapDeadMask) return;
+            int before = _snapDeadMask;
+            _snapDeadMask = mask;
+            _allyInitConfig.InactivePartyIndices = state.AllyStates.Where(a => a.IsDead).Select(a => a.PartyIndex).ToHashSet();
+
+            var changed = new List<string>();
+            foreach (var a in state.AllyStates.Where(x => !x.IsDead))
+            {
+                var f = _baseSim.InitializeCharacterState(_allyInitConfig, a.Source, a.PartyIndex);
+                double atk0 = a.FinalAtk;
+                var d0 = a.DisplayStats;
+                a.FinalAtk = f.FinalAtk; a.FinalDef = f.FinalDef; a.DisplayStats = f.DisplayStats;
+                a.StatDmgRdc = f.StatDmgRdc; a.Stage3AtkRate = f.Stage3AtkRate;
+                if (Math.Abs(f.MaxHp - a.MaxHp) > 0.5)
+                {
+                    a.MaxHp = f.MaxHp;
+                    if (a.CurrentHp > a.MaxHp) a.CurrentHp = a.MaxHp;
+                }
+                var d1 = a.DisplayStats;
+                if (d0 != null && d1 != null && (Math.Abs(atk0 - a.FinalAtk) > 0.5 || Math.Abs(d0.Cri - d1.Cri) > 0.01 || Math.Abs(d0.Cri_Dmg - d1.Cri_Dmg) > 0.01
+                    || Math.Abs(d0.Wek - d1.Wek) > 0.01 || Math.Abs(d0.Wek_Dmg - d1.Wek_Dmg) > 0.01 || Math.Abs(d0.Dmg_Dealt - d1.Dmg_Dealt) > 0.01
+                    || Math.Abs(d0.Dmg_Dealt_Bos - d1.Dmg_Dealt_Bos) > 0.01 || Math.Abs(d0.Arm_Pen - d1.Arm_Pen) > 0.01))
+                    changed.Add($"{a.Source.Character.Name} 공 {atk0:N0}→{a.FinalAtk:N0}"
+                        + (Math.Abs(d0.Cri - d1.Cri) > 0.01 ? $" 치확 {d0.Cri:0.#}→{d1.Cri:0.#}" : "")
+                        + (Math.Abs(d0.Cri_Dmg - d1.Cri_Dmg) > 0.01 ? $" 치피 {d0.Cri_Dmg:0.#}→{d1.Cri_Dmg:0.#}" : "")
+                        + (Math.Abs(d0.Wek - d1.Wek) > 0.01 ? $" 약확 {d0.Wek:0.#}→{d1.Wek:0.#}" : "")
+                        + (Math.Abs(d0.Wek_Dmg - d1.Wek_Dmg) > 0.01 ? $" 약피 {d0.Wek_Dmg:0.#}→{d1.Wek_Dmg:0.#}" : "")
+                        + (Math.Abs(d0.Dmg_Dealt - d1.Dmg_Dealt) > 0.01 ? $" 피증 {d0.Dmg_Dealt:0.#}→{d1.Dmg_Dealt:0.#}" : "")
+                        + (Math.Abs(d0.Dmg_Dealt_Bos - d1.Dmg_Dealt_Bos) > 0.01 ? $" 보피증 {d0.Dmg_Dealt_Bos:0.#}→{d1.Dmg_Dealt_Bos:0.#}" : "")
+                        + (Math.Abs(d0.Arm_Pen - d1.Arm_Pen) > 0.01 ? $" 방무 {d0.Arm_Pen:0.#}→{d1.Arm_Pen:0.#}" : ""));
+            }
+
+            // 상시 패시브 적 디버프: 죽은 보유자 것은 지우고, 살아 있는(되살아난) 보유자 것은 다시 건다.
+            foreach (var enemy in state.Enemies)
+            {
+                foreach (var a in state.AllyStates)
+                {
+                    string id = $"siege_pasdebuff:{a.PartyIndex}:{enemy.Position}";
+                    if (a.IsDead) { enemy.Effects.RemoveBySource(id); continue; }
+                    if ((before & (1 << a.PartyIndex)) == 0) continue;   // 계속 살아 있던 보유자는 그대로
+                    var passive = a.Source.Character.Passive;
+                    if (passive == null) continue;
+                    foreach (var e in GetPassiveEffects(passive, a))
+                    {
+                        if (e.Type != PersistentEffectType.Debuff || e.Debuff == null) continue;
+                        if (e.Target != EffectTarget.Enemy && e.Target != EffectTarget.AllEnemies) continue;
+                        if (e.ApplyMode == ApplyMode.Triggered) continue;
+                        AddEnemyDebuff(enemy, e.Debuff, 99, id, EffectCategory.PassiveDebuff);
+                    }
+                }
+            }
+
+            var deadNames = state.AllyStates.Where(a => a.IsDead).Select(a => a.Source.Character.Name).ToList();
+            Log(state, "시스템", true, ActionType.BuffApplied, "패시브 갱신", 0,
+                $"사망 중 [{string.Join(",", deadNames)}] — 상시 패시브 재계산" + (changed.Count > 0 ? ": " + string.Join(" / ", changed) : " (스탯 변화 없음)"));
+        }
+
         private void ApplyStandingEnemyDebuffs(SiegeBattleState state, SiegeBattleConfig config)
         {
             var summaries = new List<string>();
@@ -2606,6 +2689,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             }
             ProcessAttackStacks(state, ally, isSkill: true);   // 공격 발동형 스택(타카 EagleClaw) — 스킬 발동 시 1회
             ProcessAttackBuffs(state, ally, isSkill: true);    // 공격 발동형 아군 버프(지크 물공증) — 스킬 발동 시 1회
+            ProcessAttackHeals(state, ally, isSkill: true);    // 공격 N회마다 회복(헤브니아 각성)
             ProcessTriggeredFixedDamage(state, ally, isSkill: true);   // N회 공격마다 추가 피해(세인·여포·발리스타 등)
             CountAttackForBuffExtend(state, ally);   // 공격 N회마다 자신의 턴제 버프 +1턴(쥬리)
             ApplySkillEffects(state, ally, skill, targets, preDamage: false);   // 아군 버프·아군 디버프해제 (피해 後)
@@ -2932,6 +3016,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                                 Log(state, actor, true, ActionType.BuffApplied, skill.Name, 0,
                                     $"{a.Source.Character.Name} 부활 (생명력 {e.ReviveHpPercent:0.##}%)");
                             }
+                            if (dead.Count > 0) RefreshAllySnapshots(state);   // 되살아난 영웅의 상시 패시브 복귀
                             break;
                         }
                         case SkillEffectType.DamageNullification when e.DamageNullification != null:
@@ -3086,6 +3171,46 @@ namespace GameDamageCalculator.Services.BattleEngine
                     Log(state, ally.Source.Character.Name, true, ActionType.DebuffApplied,
                         StatusEffectDb.Get(effect.StatusType)?.Name ?? effect.StatusType.ToString(), 0,
                         $"{en.Source.Name} {effect.StatusType} {newStacks}스택: {SummarizeDebuff(scaled)}");
+                }
+            }
+        }
+
+        /// <summary>공격 횟수 발동형 회복 — 헤브니아 각성 「마법 포착」: [모든 아군] 자신의 모든 공격 2회 발동 시 시전자(헤브니아)
+        ///   물리 공격력의 35%만큼 생명력 회복. 2026-12-01 유저 지적으로 구현(데이터만 있고 발동하지 않았다).
+        ///   Target=Party면 공격한 아군 각자가 자기 공격 횟수를 세고 그 아군이 회복한다(회복량은 패시브 보유자 스탯 기준).
+        ///   Target=Self면 보유자 본인의 공격만. 평타·스킬 모두 1회로 센다(전투 누적, 라운드 무관). 보유자가 죽어 있으면 미발동.
+        ///   스킬 발동 전용(SkillOnly) 회복은 ApplyPartyOnSkillCastPassives, 생명력 임계(OnHpBelow)는 CheckHpThresholdHeal이 맡는다.</summary>
+        private void ProcessAttackHeals(SiegeBattleState state, CharacterBattleState attacker, bool isSkill)
+        {
+            if (attacker.IsDead) return;
+            foreach (var owner in state.AllyStates.Where(a => !a.IsDead).ToList())
+            {
+                var passive = owner.Source.Character.Passive;
+                if (passive == null) continue;
+                int ei = -1;
+                foreach (var e in GetPassiveEffects(passive, owner))
+                {
+                    ei++;
+                    if (e.Type != PersistentEffectType.TriggeredHeal || e.ApplyMode != ApplyMode.Triggered) continue;
+                    bool matches = e.TriggerCondition switch
+                    {
+                        TriggerCondition.AllAttack => true,
+                        TriggerCondition.NormalOnly => !isSkill,
+                        _ => false,
+                    };
+                    if (!matches) continue;
+                    if (e.Target == EffectTarget.Self ? owner != attacker : e.Target != EffectTarget.Party) continue;
+
+                    string ckey = $"siege_healcnt:{owner.PartyIndex}:{ei}";
+                    attacker.StackTriggerCounters.TryGetValue(ckey, out int cnt);
+                    cnt++;
+                    if (cnt < System.Math.Max(1, e.TriggerCount)) { attacker.StackTriggerCounters[ckey] = cnt; continue; }
+                    attacker.StackTriggerCounters[ckey] = 0;
+
+                    double amount = owner.FinalAtk * e.TriggeredHealAtkRatio / 100.0
+                                  + owner.FinalDef * e.TriggeredHealDefRatio / 100.0
+                                  + attacker.MaxHp * e.TriggeredHealHpRatio / 100.0;
+                    if (amount > 0) HealAlly(state, attacker, amount, owner.Source.Character.Name, $"패시브 회복(공격 {System.Math.Max(1, e.TriggerCount)}회)");
                 }
             }
         }
@@ -3434,6 +3559,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 Deaths = _deaths,
             };
             // 랭킹용 점수: 실제 딜 − 사망 페널티×(전투 종료 시 사망 아군 수). 보고 점수(TotalScore)는 불변.
+            foreach (var d in _deaths) d.AllySkillTurnsLeft = Math.Max(0, state.AllySkillTurnIndex - d.AllySkillTurnsDone);
             int deadCount = state.AllyStates.Count(a => a.IsDead);
             result.RankScore = result.TotalScore - _allyDeathPenalty * deadCount;
             if (_leak != null)

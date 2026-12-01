@@ -8,6 +8,10 @@ namespace GameDamageCalculator.Services.BattleEngine
     /// </summary>
     public class BattleConfig
     {
+        /// <summary>패시브가 꺼진 파티원(사망 중) 자리 번호 — 이들의 상시 파티 패시브는 아군 스탯 계산에서 빠진다.
+        ///   공성 시뮬이 아군 사망·부활 때 갱신하고 스냅샷을 다시 잡는다(2026-12-01 유저: 죽으면 패시브 버프가 사라진다).</summary>
+        public System.Collections.Generic.HashSet<int> InactivePartyIndices { get; set; }
+
         // 아군 파티 (최대 5명)
         public List<BattleCharacter> AllyParty { get; set; } = new();
 

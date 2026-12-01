@@ -16,6 +16,7 @@ namespace GameDamageCalculator.Models
         public string CharacterName { get; set; }
         public string SkillName { get; set; }
         public bool IsBuff { get; set; }
+        public bool IsAwakened { get; set; }   // 버프 제공 영웅이 각성 상태 — 패시브 파티 버프/디버프를 각성 단계 값으로 읽는다
         public string Label { get; set; }
 
         // ===== 그룹 관련 =====

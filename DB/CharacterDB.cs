@@ -1105,6 +1105,7 @@ namespace GameDamageCalculator.Database
                         Id = 5,
                         Name = "기본 공격[변신]",
                         SkillType = SkillType.Normal2,
+                        IsTransformOnly = true,   // 변신(각성 게이지 최대) 중에만 사용
                         LevelData = new Dictionary<int, SkillLevelData>
                         {
                             { 0, new SkillLevelData {
@@ -1121,6 +1122,7 @@ namespace GameDamageCalculator.Database
                         Id = 6,
                         Name = "사신의 심판",
                         SkillType = SkillType.Skill3,
+                        IsTransformOnly = true,   // 변신(각성 게이지 최대) 중에만 사용
                         LevelData = new Dictionary<int, SkillLevelData>
                         {
                             { 0, new SkillLevelData {
@@ -1142,6 +1144,7 @@ namespace GameDamageCalculator.Database
                         Id = 7,
                         Name = "사신난무",
                         SkillType = SkillType.Skill4,
+                        IsTransformOnly = true,   // 변신(각성 게이지 최대) 중에만 사용
                         LevelData = new Dictionary<int, SkillLevelData>
                         {
                             { 0, new SkillLevelData {
@@ -5588,7 +5591,7 @@ namespace GameDamageCalculator.Database
                     new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 4, Type = DamageNullType.All } },
                     new PersistentEffect { Target = EffectTarget.Enemy, Type = PersistentEffectType.Debuff, Debuff = new DebuffSet { Eff_Red = 34 } }
                 },
-                Effect = "각성: 피해 무효화[피격4회], 모든 적군 효저 34% 감소[상시], 스킬 1회 발동 시 받는 보호막 60% 감소[100%][3턴]"
+                Effect = "각성: 피해 무효화[피격4회], 모든 적군 효저 34% 감소(유저 확인 2026-12-01: 각성 전 28%, 각성 후 34%)[상시], 스킬 1회 발동 시 받는 보호막 60% 감소[100%][3턴]"
             }}
         },
         TranscendBonuses = new Dictionary<int, PassiveTranscend>
@@ -16981,8 +16984,9 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.InstantDeath }, Duration = 2 } },
-                                // 자신 생명력 50% 이하 시 시전자 물리 공격력 40% 생명력 회복 (전투당 1회)
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnHpBelow, TriggerHpThreshold = 50, TriggeredHealAtkRatio = 40 }
+                                // [모든 아군] 자신(각 아군)의 생명력 50% 이하 시 시전자(샤오) 물리 공격력 40% 생명력 회복 (아군별 전투당 1회)
+                                //   2026-12-01 유저 지적: 아군 회복인데 자기 회복(Self)으로 들어가 있었다. 위키 원문 "모든 아군 - … 자신의 생명력이 50% 이하가 되면 …".
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnHpBelow, TriggerHpThreshold = 50, TriggeredHealAtkRatio = 40 }
                             },
                             Effect = "[상시] 모든 아군 즉사 면역[2턴], 자신 기본 공격 1회 시 즉사 면역[2턴]. 자신 생명력 50% 이하 시 시전자 물리 공격력 40% 생명력 회복(전투당 1회)"
                         }},
@@ -16990,8 +16994,8 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.InstantDeath }, Duration = 2 } },
-                                // 강화: 자신 생명력 50% 이하 시 시전자 물리 공격력 45% 생명력 회복 (전투당 1회)
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnHpBelow, TriggerHpThreshold = 50, TriggeredHealAtkRatio = 45 },
+                                // 강화: [모든 아군] 자신(각 아군)의 생명력 50% 이하 시 시전자(샤오) 물리 공격력 45% 생명력 회복 (아군별 전투당 1회)
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnHpBelow, TriggerHpThreshold = 50, TriggeredHealAtkRatio = 45 },
                                 // 6초월: 모든 아군 1인 공격기 피해량 증가 23% [상시]
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_1 = 23 } }
                             },
@@ -17909,28 +17913,33 @@ namespace GameDamageCalculator.Database
                         { 0, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 25 } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 19 } },
+                                new PersistentEffect { Target = EffectTarget.Party, TargetSelector = TargetSelector.HighestAtkAlly, SelectorCount = 2, Type = PersistentEffectType.Buff, Buff = new BuffSet { Atk_Rate = 19 } }
                             },
-                            Effect = "자신 물리 공격력 +25%[3턴]"
+                            Effect = "자신 물리 공격력 +19%[상시]. 공격력이 가장 높은 아군 2명(자신 제외) 물리 공격력 +19%[상시]"
                         }},
                         { 1, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 31 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 25 } },
+                                new PersistentEffect { Target = EffectTarget.Party, TargetSelector = TargetSelector.HighestAtkAlly, SelectorCount = 2, Type = PersistentEffectType.Buff, Buff = new BuffSet { Atk_Rate = 25 } },
                                 // 6초월: 모든 피해 면역[2턴]
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, Duration = 2, DamageNullification = new DamageNullification { Duration = 2, Type = DamageNullType.All } }
                             },
-                            Effect = "강화: 물리 공격력 +31%[3턴]. 6초월: 모든 피해 면역[2턴]"
+                            Effect = "강화: 물리 공격력 +25%[상시](자신·공격력 높은 아군 2명). 6초월: 모든 피해 면역[2턴]"
                         }},
                         { 2, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 31 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Duration = 3, Buff = new BuffSet { Atk_Rate = 25 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, Duration = 2, DamageNullification = new DamageNullification { Duration = 2, Type = DamageNullType.All } },
+                                // 각성: 공격력이 가장 높은 아군 2명(자신 제외) 물리 공격력 증가 [상시] — 자신과 같은 값 25%. 유저 확인(2026-12-01): 각성+강화해도 25% — 위키 각성 문서의 "스킬 강화 효과 31%"는 인게임과 다르다. 일반 단계도 19/25로 정정(25/31로 한 단계 높게 들어가 있었다).
+                                //   2026-12-01 누락 보정(위키 각성 문서 「마법 포착」). 세인 같은 물리 메인딜러 옆에서 헤브니아가 저평가되던 원인.
+                                new PersistentEffect { Target = EffectTarget.Party, TargetSelector = TargetSelector.HighestAtkAlly, SelectorCount = 2, Type = PersistentEffectType.Buff, Buff = new BuffSet { Atk_Rate = 25 } },
                                 // 각성 추가: 모든 아군 - 모든 공격 2회 발동 시 시전자 물리 공격력 35% 회복
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 2, TriggeredHealAtkRatio = 35 }
                             },
-                            Effect = "각성: 물리 공격력 +31%[상시]. 6초월 모든 피해 면역[2턴]. 모든 아군 - 모든 공격 2회 발동 시 물리 공격력 35% 회복"
+                            Effect = "각성: 물리 공격력 +25%[상시]. 공격력이 가장 높은 아군 2명(자신 제외) 물리 공격력 +25%[상시]. 6초월 모든 피해 면역[2턴]. 모든 아군 - 자신의 모든 공격 2회 발동 시 시전자 물리 공격력 35% 회복"
                         }}
                     }
                 },
