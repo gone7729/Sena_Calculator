@@ -53,6 +53,21 @@ namespace GameDamageCalculator.Services.BattleEngine
         private readonly List<string> _curCastAllyBuffTargets = new();
         private Func<int, string, string, IReadOnlyList<string>, bool> _buffGate;   // [실험] SiegeBattleConfig.HighestAtkBuffGate
         private readonly Dictionary<int, double> _atkForBuffExtend = new();   // 아군별 공격 횟수 누적(턴제 버프 증가 패시브용)
+        // 「모든 공격 N회 발동 시」 패시브의 공격 횟수 누적 (키 = 효과별). 2026-12-02 유저 확인 규칙:
+        //   평타·스킬·협공·반격을 각각 1회로 세고(조합 무관) N회째에 발동, 라운드가 바뀌어도 횟수는 유지.
+        //   협공은 기댓값 모델이라 발동 확률만큼 가중해 더한다. 아군 반격은 공성 시뮬에 아직 없다(구현되면 여기로 세면 된다).
+        private readonly Dictionary<string, double> _atkCounts = new();
+
+        /// <summary>공격 1회(weight — 협공은 발동 확률)를 누적하고, need회에 닿으면 need만큼 덜어 내고 true.</summary>
+        private bool CountAttack(string key, int need, double weight = 1.0)
+        {
+            need = Math.Max(1, need);
+            _atkCounts.TryGetValue(key, out double c);
+            c += weight;
+            if (c >= need - 1e-9) { _atkCounts[key] = c - need; return true; }
+            _atkCounts[key] = c;
+            return false;
+        }
         // 직전 시전이 적에 부여한 디버프 대상(예: 레이첼 불새 → [스파이크,룩,챈슬러]) / 버프해제한 적(예: 리프어택 → [스파이크]).
         private readonly List<string> _curCastDebuffTargets = new();
         private readonly List<string> _curCastDispelTargets = new();
@@ -125,6 +140,7 @@ namespace GameDamageCalculator.Services.BattleEngine
         private SiegeBattleState Initialize(SiegeBattleConfig config)
         {
             _atkForBuffExtend.Clear();
+            _atkCounts.Clear();
             _critRng = config.CritSampleSeed.HasValue ? new Random(config.CritSampleSeed.Value) : null;
             var state = new SiegeBattleState
             {
@@ -173,6 +189,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             ApplyStandingEnemyDebuffs(state, config);   // 아군 패시브 방깎·펫 보스취약 등 상시 디버프
             ApplyRoundStartPassives(state);             // 라운드 진입 패시브 (동영 2초월 동일 열 마법형 피해 면역)
             ApplyEntryImmunities(state);                // 상태이상 면역 패시브: 전투 진입 시 [2턴] 부여 (이후 보유자 평타마다 갱신)
+            ApplyEntryAttackBuffs(state);               // 진입 부여형 공격 발동 버프 (관우: 후열 물리 피해량·치명타 피해 [3턴], 이후 관우 공격 2회마다 갱신)
 
             // 선공 결정 (팀 총 속공치, 동률 랜덤)
             double allySpd = state.AllyTotalSpd, enemySpd = state.EnemyTotalSpd;
@@ -745,9 +762,11 @@ namespace GameDamageCalculator.Services.BattleEngine
         /// N회 공격마다 추가 피해(TriggeredFixedDamage) — 세인(모든 공격 3회마다 물공 100%)·여포·발리스타·윤건·카일·플라튼·겔리두스.
         ///   단일보스 시뮬(BattleSimulator.ProcessTriggeredFixedDamage)과 같은 규칙: 평타 1회·스킬 1회를 각각 공격 1회로 센다(타수 무관).
         ///   합성 스킬로 일반 피해 경로(방어·치명/약점 기댓값·피증·공성 감쇄)를 탄다. 카운터는 라운드를 넘어 유지.
-        ///   발동 공격의 버프 해제(플라튼 30%)는 미구현. 협공·패시브 발동 시전은 공격 횟수에 넣지 않는다.
+        ///   발동 공격의 버프 해제(플라튼 30%)는 미구현. 협공도 공격 1회로 센다(extra — 발동 확률 weight만큼, 2026-12-02 유저 확인).
+        ///   패시브 발동 시전은 공격 횟수에 넣지 않는다.
         /// </summary>
-        private void ProcessTriggeredFixedDamage(SiegeBattleState state, CharacterBattleState ally, bool isSkill)
+        private void ProcessTriggeredFixedDamage(SiegeBattleState state, CharacterBattleState ally, bool isSkill,
+            double weight = 1.0, bool extra = false)
         {
             var passive = ally.Source.Character.Passive;
             if (passive == null || ally.IsDead) return;
@@ -761,16 +780,12 @@ namespace GameDamageCalculator.Services.BattleEngine
                 bool matches = tfd.TriggerOn switch
                 {
                     TriggerCondition.AllAttack => true,
-                    TriggerCondition.SkillOnly => isSkill,
-                    TriggerCondition.NormalOnly => !isSkill,
+                    TriggerCondition.SkillOnly => isSkill && !extra,
+                    TriggerCondition.NormalOnly => !isSkill && !extra,
                     _ => false,
                 };
                 if (!matches) continue;
-                string key = $"siege_tfd:{ally.PartyIndex}:{tfd.TriggerOn}";
-                ally.StackTriggerCounters.TryGetValue(key, out int cnt);
-                cnt++;
-                if (cnt < Math.Max(1, tfd.TriggerCount)) { ally.StackTriggerCounters[key] = cnt; continue; }
-                ally.StackTriggerCounters[key] = 0;
+                if (!CountAttack($"siege_tfd:{ally.PartyIndex}:{tfd.TriggerOn}", tfd.TriggerCount, weight)) continue;
 
                 int tc = Math.Max(1, tfd.TargetCount);
                 var sk = new Skill
@@ -888,6 +903,10 @@ namespace GameDamageCalculator.Services.BattleEngine
                 foreach (var h in hits.OrderBy(h => h.T == primary ? 1 : 0))
                     ApplyDamage(state, owner, h.T, h.Dmg, sk.Name, isSkill: true, hitWeight: h.W, spill: h.T != primary, hitCount: HitCountOf(owner, sk));
                 CountAttackForBuffExtend(state, owner, p);   // 협공도 "모든 공격"에 포함(기댓값 가중)
+                // 협공 = 협공 보유자의 공격 1회 (2026-12-02 유저 확인) — 「모든 공격 N회」 패시브(버프·회복·추가 피해) 횟수에 확률만큼 더한다.
+                ProcessAttackBuffs(state, owner, isSkill: false, weight: p, extra: true);
+                ProcessAttackHeals(state, owner, isSkill: false, weight: p, extra: true);
+                ProcessTriggeredFixedDamage(state, owner, isSkill: false, weight: p, extra: true);
                 AdvanceTime(state, p * state.CoopAttackSeconds, $"[협공] {owner.Source.Character.Name}");   // 협공 연출 시간(기댓값)
             }
         }
@@ -1279,7 +1298,9 @@ namespace GameDamageCalculator.Services.BattleEngine
                 WeakpointDmg = ds.Wek_Dmg + midBuffs.Wek_Dmg,
                 DmgDealt = ds.Dmg_Dealt + midBuffs.Dmg_Dealt,
                 DmgAmp = ds.Dmg_Amp,   // 피해증폭 = 최종 별도 곱
-                DmgDealtType = ds.Dmg_Dealt_Type + midBuffs.Dmg_Dealt_Type + midBuffs.Mark_Energeia + midBuffs.Mark_Purify,
+                // 물리/마법 한정 피해량(Dmg_Dealt_Phys/Mag)은 자기 공격 타입 것만 (유이 물리 피해량 → 마법형 미적용 등)
+                DmgDealtType = ds.Dmg_Dealt_Type + midBuffs.Dmg_Dealt_Type + midBuffs.TypedDmgDealt(character.AttackType)
+                    + midBuffs.Mark_Energeia + midBuffs.Mark_Purify,
                 DmgDealtBoss = ds.Dmg_Dealt_Bos + midBuffs.Dmg_Dealt_Bos,
                 Dmg1to3 = ds.Dmg_Dealt_1to3 + midBuffs.Dmg_Dealt_1to3,
                 Dmg1 = ds.Dmg_Dealt_1 + midBuffs.Dmg_Dealt_1,
@@ -2770,7 +2791,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             void A(double v, string k) { if (v != 0) p.Add($"{k}{v:0.#}"); }
             A(b.Atk_Rate, "공%"); A(b.MagicAtk_Rate, "마공%"); A(b.Def_Rate, "방%"); A(b.Hp_Rate, "체%");
             A(b.Cri, "치확"); A(b.Cri_Dmg, "치피"); A(b.Wek, "약확"); A(b.Wek_Dmg, "약피");
-            A(b.Dmg_Dealt, "피증"); A(b.Dmg_Dealt_Type, "타입피증"); A(b.Dmg_Dealt_Bos, "보스피증");
+            A(b.Dmg_Dealt, "피증"); A(b.Dmg_Dealt_Type, "타입피증"); A(b.Dmg_Dealt_Phys, "물리피증"); A(b.Dmg_Dealt_Mag, "마법피증"); A(b.Dmg_Dealt_Bos, "보스피증");
             A(b.Dmg_Dealt_1to3, "1-3인기"); A(b.Dmg_Dealt_1, "1인기"); A(b.Dmg_Dealt_3, "3인기"); A(b.Dmg_Dealt_4to5, "4-5인기");
             A(b.Arm_Pen, "방관"); A(b.Dmg_Rdc, "받피감"); A(b.Eff_Hit, "효적"); A(b.Eff_Res, "효저");
             A(b.Heal_Bonus, "받회"); A(b.Blk, "막기"); A(b.Blessing, "축복"); A(b.Cooldown_Reduction, "쿨감");
@@ -3180,7 +3201,8 @@ namespace GameDamageCalculator.Services.BattleEngine
         ///   Target=Party면 공격한 아군 각자가 자기 공격 횟수를 세고 그 아군이 회복한다(회복량은 패시브 보유자 스탯 기준).
         ///   Target=Self면 보유자 본인의 공격만. 평타·스킬 모두 1회로 센다(전투 누적, 라운드 무관). 보유자가 죽어 있으면 미발동.
         ///   스킬 발동 전용(SkillOnly) 회복은 ApplyPartyOnSkillCastPassives, 생명력 임계(OnHpBelow)는 CheckHpThresholdHeal이 맡는다.</summary>
-        private void ProcessAttackHeals(SiegeBattleState state, CharacterBattleState attacker, bool isSkill)
+        private void ProcessAttackHeals(SiegeBattleState state, CharacterBattleState attacker, bool isSkill,
+            double weight = 1.0, bool extra = false)
         {
             if (attacker.IsDead) return;
             foreach (var owner in state.AllyStates.Where(a => !a.IsDead).ToList())
@@ -3195,17 +3217,14 @@ namespace GameDamageCalculator.Services.BattleEngine
                     bool matches = e.TriggerCondition switch
                     {
                         TriggerCondition.AllAttack => true,
-                        TriggerCondition.NormalOnly => !isSkill,
+                        TriggerCondition.NormalOnly => !isSkill && !extra,
                         _ => false,
                     };
                     if (!matches) continue;
                     if (e.Target == EffectTarget.Self ? owner != attacker : e.Target != EffectTarget.Party) continue;
 
-                    string ckey = $"siege_healcnt:{owner.PartyIndex}:{ei}";
-                    attacker.StackTriggerCounters.TryGetValue(ckey, out int cnt);
-                    cnt++;
-                    if (cnt < System.Math.Max(1, e.TriggerCount)) { attacker.StackTriggerCounters[ckey] = cnt; continue; }
-                    attacker.StackTriggerCounters[ckey] = 0;
+                    // 공격한 아군별로 따로 센다(협공은 확률 가중). 라운드를 넘어 유지.
+                    if (!CountAttack($"siege_healcnt:{owner.PartyIndex}:{ei}:{attacker.PartyIndex}", e.TriggerCount, weight)) continue;
 
                     double amount = owner.FinalAtk * e.TriggeredHealAtkRatio / 100.0
                                   + owner.FinalDef * e.TriggeredHealDefRatio / 100.0
@@ -3216,25 +3235,29 @@ namespace GameDamageCalculator.Services.BattleEngine
         }
 
         /// <summary>아군 공격 발동형 버프 처리 (예: 지크 "나만 믿어" — 모든 공격 2회마다 후열 아군 물공증[2초월 3턴]).
-        /// 트리거: 평타 TriggerCount회마다 1회 OR 스킬 발동 시 즉시 1회. 대상은 effect.TargetSelector(BackRowAlly 등).
+        /// 트리거: 평타·스킬을 각각 1회로 세어 TriggerCount회마다 1회. 대상은 effect.TargetSelector(BackRowAlly 등).
         /// ProcessAttackStacks(적 디버프)의 아군 버프 버전 — 적 디버프는 거기서, 아군 버프는 여기서 처리.</summary>
-        private void ProcessAttackBuffs(SiegeBattleState state, CharacterBattleState ally, bool isSkill)
+        private void ProcessAttackBuffs(SiegeBattleState state, CharacterBattleState ally, bool isSkill,
+            double weight = 1.0, bool extra = false)
         {
             var passive = ally.Source.Character.Passive;
-            var lvl = passive?.GetLevelData(ally.Source.IsSkillEnhanced, ally.Source.IsAwakened);
-            if (lvl?.Effects == null) return;
+            var effects = AttackBuffEffects(ally, out int lvlCount);
+            if (effects.Count == 0) return;
 
-            for (int ei = 0; ei < lvl.Effects.Count; ei++)
+            for (int ei = 0; ei < effects.Count; ei++)
             {
-                var effect = lvl.Effects[ei];
+                var effect = effects[ei];
                 if (effect.ApplyMode != ApplyMode.Triggered) continue;
                 if (effect.Type != PersistentEffectType.Buff || effect.Buff == null) continue;
                 if (effect.Target != EffectTarget.Party && effect.Target != EffectTarget.Self) continue;
+                // 초월 효과 쪽의 스킬 시전 보호막(나타 2초월)은 ApplyPartyOnSkillCastPassives가 맡는다 — 여기서는 건너뛴다.
+                if (ei >= lvlCount && effect.TriggerCondition == TriggerCondition.SkillOnly
+                    && (effect.Buff.Shield_AtkRatio > 0 || effect.Buff.Shield_HpRatio > 0)) continue;
                 bool matches = effect.TriggerCondition switch
                 {
                     TriggerCondition.AllAttack => true,
-                    TriggerCondition.SkillOnly => isSkill,
-                    TriggerCondition.NormalOnly => !isSkill,
+                    TriggerCondition.SkillOnly => isSkill && !extra,      // extra = 협공 등 평타·스킬이 아닌 공격 → "모든 공격"에만 센다
+                    TriggerCondition.NormalOnly => !isSkill && !extra,
                     _ => false,
                 };
                 if (!matches) continue;
@@ -3242,15 +3265,11 @@ namespace GameDamageCalculator.Services.BattleEngine
                 if (!string.IsNullOrEmpty(effect.RequiresPartyClass)
                     && !effect.PartyConditionMet(state.AllyStates.Select(x => x.Source.Character.Type))) continue;
 
-                // 트리거 판정: 스킬 즉시 1회, 평타는 TriggerCount회마다 1회. 카운터는 평타에만, 라운드별 리셋.
-                if (!isSkill)
-                {
-                    string ckey = $"siege_buffcnt:{ally.PartyIndex}:{ei}:R{state.CurrentRound}";
-                    ally.StackTriggerCounters.TryGetValue(ckey, out int cnt);
-                    cnt++;
-                    if (cnt < System.Math.Max(1, effect.TriggerCount)) { ally.StackTriggerCounters[ckey] = cnt; continue; }
-                    ally.StackTriggerCounters[ckey] = 0;
-                }
+                // 트리거 판정: 평타·스킬 모두 1회씩 세고 TriggerCount회째에 발동 (2026-12-02 유저 확인 — "모든 공격 2회"는
+                //   평타 2번 / 스킬 2번 / 평타 1번+스킬 1번 어느 조합이든 2회째에 갱신). 협공·반격도 공격 1회, 라운드가 바뀌어도 횟수 유지.
+                //   이전엔 스킬을 세지 않고 쓰는 즉시 발동시켰고(지크·관우·쥬다스·바엘 과다 발동) 카운터를 라운드마다 지웠다.
+                //   조건에 안 맞는 공격은 위에서 걸러져 세지 않는다.
+                if (!CountAttack($"siege_buffcnt:{ally.PartyIndex}:{ei}", effect.TriggerCount, weight)) continue;
 
                 int dur = effect.Duration > 0 ? effect.Duration : 99;
 
@@ -3280,25 +3299,67 @@ namespace GameDamageCalculator.Services.BattleEngine
                     continue;
                 }
 
-                var targets = ResolveAllyBuffTargets(state, ally, effect.Target, effect.TargetSelector, state.AllyStates.Count);
-                foreach (var t in targets)
+                GrantAttackBuff(state, ally, effect, ei, dur, null);
+            }
+        }
+
+        /// <summary>공격 발동형 아군 버프의 효과 목록 = 패시브 레벨 효과 + 초월 효과(관우 2초월 치명타 피해). 레벨 효과의 순번은
+        ///   그대로 두고 초월 효과를 뒤에 붙인다(ApplyInitialPassiveStacks 등이 순번으로 키를 만든다). 이전엔 레벨 효과만 봤다.</summary>
+        private static List<PersistentEffect> AttackBuffEffects(CharacterBattleState ally, out int lvlCount)
+        {
+            var list = new List<PersistentEffect>();
+            var passive = ally.Source.Character.Passive;
+            var lvl = passive?.GetLevelData(ally.Source.IsSkillEnhanced, ally.Source.IsAwakened);
+            if (lvl?.Effects != null) list.AddRange(lvl.Effects);
+            lvlCount = list.Count;
+            var tr = passive?.GetTranscendBonus(ally.Source.TranscendLevel)?.Effects;
+            if (tr != null) list.AddRange(tr);
+            return list;
+        }
+
+        /// <summary>공격 발동형 버프 한 건을 대상(effect.TargetSelector — 후열 아군 등)에게 [dur턴]으로 부여. 같은 Id로 다시 부여하면
+        ///   묶음 내 MaxMerge라 값은 겹치지 않고 지속만 이어진다(갱신).</summary>
+        private void GrantAttackBuff(SiegeBattleState state, CharacterBattleState owner, PersistentEffect effect, int ei, int dur, string note)
+        {
+            var targets = ResolveAllyBuffTargets(state, owner, effect.Target, effect.TargetSelector, state.AllyStates.Count);
+            foreach (var t in targets)
+            {
+                string id = $"siege_atkbuff:{owner.PartyIndex}:{ei}:{t.PartyIndex}";
+                t.Effects.AddEffect(new BattleEffect
                 {
-                    string id = $"siege_atkbuff:{ally.PartyIndex}:{ei}:{t.PartyIndex}";
-                    t.Effects.AddEffect(new BattleEffect
-                    {
-                        Id = id, SourceName = id,
-                        Category = EffectCategory.ActiveSelfBuff,
-                        Target = EffectTarget.Self,
-                        MergeStrategy = MergeStrategy.MaxMerge,
-                        IsPermanent = false,
-                        RemainingTurns = dur,
-                        MaxDuration = dur,
-                        BuffValues = effect.Buff.Clone(),
-                    });
+                    Id = id, SourceName = id,
+                    Category = EffectCategory.ActiveSelfBuff,
+                    Target = EffectTarget.Self,
+                    MergeStrategy = MergeStrategy.MaxMerge,
+                    IsPermanent = false,
+                    RemainingTurns = dur,
+                    MaxDuration = dur,
+                    BuffValues = effect.Buff.Clone(),
+                });
+            }
+            if (targets.Count > 0)
+                Log(state, owner.Source.Character.Name, true, ActionType.BuffApplied, owner.Source.Character.Passive?.Name ?? "패시브", 0,
+                    $"{string.Join(",", targets.Select(t => t.Source.Character.Name))} {SummarizeBuff(effect.Buff)} [{dur}턴]{note}");
+        }
+
+        /// <summary>전투 진입 시 부여되는 공격 발동형 버프(GrantOnEntry) — 관우 「만인지적」: 아군 후열 물리 피해량 증가·치명타 피해 증가[3턴].
+        ///   진입 때 한 번 걸리고, 그 뒤로는 보유자의 공격 트리거(ProcessAttackBuffs — 모든 공격 2회)로만 이어진다.
+        ///   보유자가 죽으면 갱신이 끊겨 남은 턴 뒤 사라지고, 수령자가 죽었다 부활하면 다음 갱신 때 다시 받는다. (2026-12-02 유저 요청)</summary>
+        private void ApplyEntryAttackBuffs(SiegeBattleState state)
+        {
+            foreach (var owner in state.AllyStates.Where(a => !a.IsDead).ToList())
+            {
+                var effects = AttackBuffEffects(owner, out _);
+                for (int ei = 0; ei < effects.Count; ei++)
+                {
+                    var effect = effects[ei];
+                    if (!effect.GrantOnEntry || effect.ApplyMode != ApplyMode.Triggered) continue;
+                    if (effect.Type != PersistentEffectType.Buff || effect.Buff == null) continue;
+                    if (effect.Target != EffectTarget.Party && effect.Target != EffectTarget.Self) continue;
+                    if (!string.IsNullOrEmpty(effect.RequiresPartyClass)
+                        && !effect.PartyConditionMet(state.AllyStates.Select(x => x.Source.Character.Type))) continue;
+                    GrantAttackBuff(state, owner, effect, ei, effect.Duration > 0 ? effect.Duration : 99, " (전투 진입)");
                 }
-                if (targets.Count > 0)
-                    Log(state, ally.Source.Character.Name, true, ActionType.BuffApplied, passive.Name, 0,
-                        $"{string.Join(",", targets.Select(t => t.Source.Character.Name))} {SummarizeBuff(effect.Buff)} [{dur}턴]");
             }
         }
 

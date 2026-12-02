@@ -557,7 +557,8 @@ namespace GameDamageCalculator.Services
         /// EffectManager에 흘려보내면 GetSeparatedBuffs/GetTotalBuffs/GetTotalDebuffs로 집계 가능.
         /// </summary>
         public static List<BattleEffect> FromBuffConfigs(
-            IEnumerable<BuffConfig> buffConfigs, Pet pet, int petStar, int petEnhance = 0, string recipientClass = null)
+            IEnumerable<BuffConfig> buffConfigs, Pet pet, int petStar, int petEnhance = 0, string recipientClass = null,
+            bool? recipientIsBack = null, bool skipTriggeredConditional = false)
         {
             var effects = new List<BattleEffect>();
 
@@ -591,7 +592,8 @@ namespace GameDamageCalculator.Services
                         }
 
                         // 패시브 파티버프 (조건부)
-                        var condPartyBuff = character.Passive?.GetConditionalPartyBuff(isEnhanced, transcendLevel, recipientClass, config.IsAwakened);
+                        var condPartyBuff = character.Passive?.GetConditionalPartyBuff(isEnhanced, transcendLevel, recipientClass, config.IsAwakened,
+                            recipientIsBack, skipTriggeredConditional);
                         if (condPartyBuff != null && !IsEmpty(condPartyBuff))
                         {
                             effects.Add(new BattleEffect
@@ -710,7 +712,7 @@ namespace GameDamageCalculator.Services
             return buff.Atk_Rate == 0 && buff.MagicAtk_Rate == 0 && buff.Def_Rate == 0 && buff.Hp_Rate == 0
                 && buff.Cri == 0 && buff.Cri_Dmg == 0 && buff.CriBonusDmg == 0
                 && buff.Wek == 0 && buff.Wek_Dmg == 0 && buff.WekBonusDmg == 0
-                && buff.Dmg_Dealt == 0 && buff.Dmg_Dealt_Type == 0 && buff.Dmg_Dealt_Bos == 0
+                && buff.Dmg_Dealt == 0 && buff.Dmg_Dealt_Type == 0 && buff.Dmg_Dealt_Phys == 0 && buff.Dmg_Dealt_Mag == 0 && buff.Dmg_Dealt_Bos == 0
                 && buff.Dmg_Dealt_1to3 == 0 && buff.Dmg_Dealt_4to5 == 0 && buff.Dmg_Dealt_1 == 0 && buff.Dmg_Dealt_3 == 0
                 && buff.Mark_Energeia == 0 && buff.Mark_Purify == 0
                 && buff.Arm_Pen == 0 && buff.Dmg_Rdc == 0 && buff.Blk == 0

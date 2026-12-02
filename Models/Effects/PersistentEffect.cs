@@ -38,6 +38,9 @@ namespace GameDamageCalculator.Models.Effects
         public int MaxStacks { get; set; }                      // 최대 스택 (0이면 무제한)
         public bool IsPerStack { get; set; }                    // true면 Buff/Debuff가 "스택당" 값 (런타임에서 현재 스택수만큼 배수 적용). 사냥술·레벨업·신성 등
         public int Duration { get; set; }                       // 부여 효과 지속 턴 (트리거 디버프/버프, 0이면 무기한)
+        // 공격 발동형(Triggered) 버프를 전투 진입 시에도 한 번 부여 — 관우 만인지적 "아군 후열 물리 피해량 증가[3턴] + 자신의 모든 공격 2회 발동 시 갱신".
+        //   이후 유지는 보유자의 공격 트리거뿐 → 보유자가 죽으면 남은 턴 뒤 사라진다.
+        public bool GrantOnEntry { get; set; }
         // 전투 시작 시 추가 중첩 = 자신 제외 아군 중 이 직업군(Character.Type) 수 (쥬다스 "아군 만능형 영웅 숫자만큼 추가 중첩")
         public string InitialStacksPerAllyClass { get; set; }
         // 편성 조건: 이 직업군(Character.Type) 영웅이 파티에 N명 이상(자신 포함)일 때만 발동 (바엘 실타래 "마법형 3명 이상 편성 시")

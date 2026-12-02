@@ -1115,6 +1115,147 @@ if (args.Contains("교차"))
     return;
 }
 
+// ── 표본로그=K: 저장된 빌드를 치명·약점 추첨 시드 1..K로 한 판씩 돌려 판마다 점수·라운드 전환 턴·시전 턴을 찍는다 (진단, 저장 안 함) ──
+//   기댓값 점수와 실제 한 판의 차이가 어디서 갈리는지(라운드가 한 턴 늦게 끝나 순서가 밀리는지 등) 볼 때 쓴다.
+if (Val("표본로그=") != null)
+{
+    var sbS = SiegeBuildStore.Load(PathFor(route));
+    if (sbS == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var ptS = SiegeBuildStore.ToParty(sbS); var plS = SiegeBuildStore.ToPlan(sbS, ptS);
+    var cS = MakeCfg(ptS, null);
+    int nS = int.Parse(Val("표본로그="));
+    string Line(SiegeBattleResult r)
+    {
+        var rounds = r.TurnLogs.Where(l => (l.Description ?? "").Contains("클리어 →")).Select(l => $"T{l.Turn}");
+        var casts = r.TurnLogs.Where(l => l.IsAlly && l.SkillName == "쿨")
+            .Select(l => $"T{l.Turn} {l.ActorName}·{(l.Description ?? "").Split(" 시전")[0]}");
+        return $"{r.TotalScore,12:N0} 사망 {r.Deaths?.Count ?? 0} · 라운드 전환 {string.Join(",", rounds)} · {string.Join(" | ", casts)}";
+    }
+    Console.WriteLine($"═══ 표본로그 {day} [{teamKey}] {profile} · {nS}판");
+    Console.WriteLine($"  기댓값: {Line(SiegeOptimizer.EvaluateBuild(cS, ptS, sbS.Formation, plS))}");
+    for (int i = 1; i <= nS; i++)
+    {
+        cS.CritSampleSeed = i;
+        Console.WriteLine($"  시드 {i,3}: {Line(SiegeOptimizer.EvaluateBuild(cS, ptS, sbS.Formation, plS))}");
+    }
+    return;
+}
+
+// ── 로테강화: 저장된 빌드의 장비·진형·자리는 그대로 두고 스킬 순서만 넓은 이웃으로 다시 다듬는다 (진단) ──
+//   로테 다듬기(PolishPlan)는 한 칸 교체·3칸 이내 맞바꿈만 본다 — 버프→버스트 정렬처럼 여러 칸이 같이 밀려야 하는 수는 못 찾는다.
+//   여기서는 (가) 한 칸 교체 (나) 임의 두 칸 맞바꿈 (다) 한 칸을 다른 자리로 옮기기(사이 칸이 한 칸씩 밀림)
+//   (라) 새 시전을 끼워 넣고 맨 끝을 버리기 — 를 전부 재서 가장 많이 오르는 수를 적용하고, 멈추면 임의로 2~3수 흔든 뒤 다시 내려간다.
+//   `로테강화 [흔들기=30] [시드=1]`. 결과는 `_로테강화` 프로필에 따로 저장한다(저장된 빌드는 그대로).
+if (args.Contains("로테강화"))
+{
+    var sbX = SiegeBuildStore.Load(PathFor(route));
+    if (sbX == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var ptX = SiegeBuildStore.ToParty(sbX); var plX = SiegeBuildStore.ToPlan(sbX, ptX);
+    var cX = MakeCfg(ptX, null);
+    // `추첨=K` — 치명·약점을 시드 K로 실제 추첨한 한 판에 맞춰 순서를 다듬는다(그 판에서 손으로 맞춰 치면 얼마가 나오는가). 저장 안 함.
+    int? drawX = int.TryParse(Val("추첨="), out var dx0) ? dx0 : null;
+    cX.CritSampleSeed = drawX;
+    int kicks = int.Parse(Val("흔들기=") ?? "30");
+    var rngX = new Random(int.Parse(Val("시드=") ?? "1"));
+    int evalsX = 0;
+    var cacheX = new Dictionary<string, (double T, double R)>();
+    string KeyX(List<RotationDecision> p) => string.Join(",", p.Select(d => d.Hold ? "-" : $"{d.HeroIndex}{(d.Skill == SkillType.Skill2 ? 2 : 1)}"));
+    (double T, double R) Sc(List<RotationDecision> p)
+    {
+        string k = KeyX(p);
+        if (cacheX.TryGetValue(k, out var v)) return v;
+        evalsX++;
+        var r = SiegeOptimizer.EvaluateBuild(cX, ptX, sbX.Formation, p);
+        return cacheX[k] = (r.TotalScore, r.RankScore);
+    }
+    bool BetterX((double T, double R) a, (double T, double R) b) => SiegeOptimizer.IsBetterBuild(a.T, a.R, b.T, b.R);
+    var choicesX = new List<RotationDecision> { new RotationDecision { Hold = true } };
+    for (int h = 0; h < ptX.Count; h++)
+        foreach (var sk in new[] { SkillType.Skill1, SkillType.Skill2 })
+            choicesX.Add(new RotationDecision { HeroIndex = h, Skill = sk });
+    bool SameX(RotationDecision a, RotationDecision b) => a.Hold == b.Hold && (a.Hold || (a.HeroIndex == b.HeroIndex && a.Skill == b.Skill));
+    IEnumerable<List<RotationDecision>> Neighbors(List<RotationDecision> p)
+    {
+        int n = p.Count;
+        for (int i = 0; i < n; i++)
+            foreach (var c in choicesX)
+                if (!SameX(p[i], c)) { var q = new List<RotationDecision>(p); q[i] = c; yield return q; }
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                if (!SameX(p[i], p[j])) { var q = new List<RotationDecision>(p); (q[i], q[j]) = (q[j], q[i]); yield return q; }
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                if (j != i && j != i + 1 && j != i - 1) { var q = new List<RotationDecision>(p); var d = q[i]; q.RemoveAt(i); q.Insert(j, d); yield return q; }
+        for (int i = 0; i < n; i++)
+            foreach (var c in choicesX)
+            { var q = new List<RotationDecision>(p); q.Insert(i, c); q.RemoveAt(q.Count - 1); yield return q; }
+    }
+    (List<RotationDecision> P, (double T, double R) S) Descend(List<RotationDecision> p)
+    {
+        var cur = Sc(p);
+        while (true)
+        {
+            List<RotationDecision> bestQ = null; var bestS = cur;
+            foreach (var q in Neighbors(p)) { var s = Sc(q); if (BetterX(s, bestS)) { bestS = s; bestQ = q; } }
+            if (bestQ == null) return (p, cur);
+            p = bestQ; cur = bestS;
+        }
+    }
+    string CastsX(SiegeBattleResult r) => string.Join(" | ", r.TurnLogs.Where(l => l.IsAlly && l.SkillName == "쿨")
+        .Select(l => $"T{l.Turn} {l.ActorName} {(l.Description ?? "").Split(" 시전")[0]}"));
+    string TopX(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}"));
+    string HpX(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.Select(c => $"{c.CharacterName} {(c.Died ? "사망" : $"{c.MinHpPct:F0}%")}{(c.LethalSaves > 0 ? $"(넘김 {c.LethalSaves})" : "")}"));
+    var swX = System.Diagnostics.Stopwatch.StartNew();
+    var r0X = SiegeOptimizer.EvaluateBuild(cX, ptX, sbX.Formation, plX);
+    Console.WriteLine($"═══ 로테강화 {day} [{teamKey}] {profile} · {sbX.Formation} · 스킬턴 {plX.Count}칸 · 흔들기 {kicks}회{(drawX != null ? $" · 추첨 시드 {drawX}" : "")}");
+    Console.WriteLine($"  출발: {r0X.TotalScore:N0} (사망 {r0X.Deaths?.Count ?? 0}) · {TopX(r0X)}");
+    Console.WriteLine($"    시전: {CastsX(r0X)}");
+    var (bestP, bestSc) = Descend(plX);
+    Console.WriteLine($"  내려가기: {bestSc.T:N0} ({bestSc.T - r0X.TotalScore:+#,0;-#,0}) · 평가 {evalsX:N0}회 · {swX.Elapsed.TotalMinutes:F1}분");
+    for (int k = 0; k < kicks; k++)
+    {
+        var q = new List<RotationDecision>(bestP);
+        int moves = 2 + rngX.Next(2);
+        for (int m = 0; m < moves; m++)
+        {
+            int i = rngX.Next(q.Count);
+            switch (rngX.Next(3))
+            {
+                case 0: q[i] = choicesX[rngX.Next(choicesX.Count)]; break;
+                case 1: { int j = rngX.Next(q.Count); (q[i], q[j]) = (q[j], q[i]); break; }
+                default: { var d = q[i]; q.RemoveAt(i); q.Insert(rngX.Next(q.Count + 1), d); break; }
+            }
+        }
+        var (p2, s2) = Descend(q);
+        if (BetterX(s2, bestSc))
+        {
+            Console.WriteLine($"  흔들기 {k + 1}: {bestSc.T:N0} → {s2.T:N0} · 평가 {evalsX:N0}회 · {swX.Elapsed.TotalMinutes:F1}분");
+            bestP = p2; bestSc = s2;
+        }
+    }
+    var r1X = SiegeOptimizer.EvaluateBuild(cX, ptX, sbX.Formation, bestP);
+    Console.WriteLine($"  결과: {r1X.TotalScore:N0} ({r1X.TotalScore - r0X.TotalScore:+#,0;-#,0}, 사망 {r1X.Deaths?.Count ?? 0}) · {TopX(r1X)} · 평가 {evalsX:N0}회 · {swX.Elapsed.TotalMinutes:F1}분");
+    Console.WriteLine($"    최저 HP: {HpX(r1X)}");
+    Console.WriteLine($"    시전: {CastsX(r1X)}");
+    foreach (var dth in r1X.Deaths ?? new()) Console.WriteLine($"    사망: T{dth.Turn} {dth.AllyName} ({dth.Cause})");
+    bool betterX = SiegeOptimizer.IsBetterBuild(r1X.TotalScore, r1X.RankScore, r0X.TotalScore, r0X.RankScore);
+    if (betterX && drawX == null)
+    {
+        var nbX = SiegeBuildStore.Capture(ptX, sbX.Formation, ptX.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList(), bestP);
+        nbX.Day = day; nbX.Profile = profile + "_로테강화"; nbX.Route = RouteName(route);
+        nbX.Score = Math.Round(r1X.TotalScore); nbX.RankScore = Math.Round(r1X.RankScore); nbX.Deaths = r1X.Deaths?.Count ?? 0;
+        nbX.InGameBuffTargeting = ingame; nbX.EngineHash = engineHash; nbX.GitCommit = gitHead; nbX.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        nbX.StartOrder = sbX.StartOrder; nbX.SearchMinutes = Math.Round(swX.Elapsed.TotalMinutes, 1);
+        nbX.Pet = sbX.Pet ?? new SiegeSavedBuild.PetDto { Name = petName, Star = 6, Enhance = 3, PotentialAtkRate = PETPOT };
+        nbX.TargetScore = sbX.TargetScore; nbX.Log = (sbX.Log ?? new()).ToList();
+        string xpath = System.IO.Path.Combine(outDir, $"build_{day}_{profile}_로테강화{(route == SiegeSearchRoute.Standard ? "_정석" : "")}_{teamKey}.json");
+        SiegeBuildStore.Save(xpath, nbX);
+        Console.WriteLine($"  [저장] {xpath}");
+    }
+    else Console.WriteLine(drawX != null ? "  추첨 판 진단 — 저장 안 함" : "  더 오르지 않음 — 저장 안 함");
+    return;
+}
+
 // ── 이어가기: 저장된 빌드의 장비를 그대로 출발점으로 두고(장비 처음부터 탐색 안 함) 로테 다듬기 이후 단계만 다시 돈다 (진단) ──
 //   교차(여러 저장 빌드의 영웅별 장비를 바꿔 끼운 것)로 만든 빌드를 이어서 다듬을 때 쓴다. 저장된 순서는 씨앗.
 //   결과는 `_<이어태그>` 프로필에 따로 저장한다(기본 "이어"). 진형=/후열= 로 구조를 바꿔 줄 수 있다.

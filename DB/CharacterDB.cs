@@ -1170,7 +1170,7 @@ namespace GameDamageCalculator.Database
                                 new PersistentEffect {
                                     Target = EffectTarget.Party,
                                     Type = PersistentEffectType.Buff,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 17 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 17 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } }
                             }
                         }},
@@ -1181,7 +1181,7 @@ namespace GameDamageCalculator.Database
                                 new PersistentEffect {
                                     Target = EffectTarget.Party,
                                     Type = PersistentEffectType.Buff,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 4, Type = DamageNullType.All } }
                             }
                         }},
@@ -1192,7 +1192,7 @@ namespace GameDamageCalculator.Database
                                 new PersistentEffect {
                                     Target = EffectTarget.Party,
                                     Type = PersistentEffectType.Buff,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 4, Type = DamageNullType.All } }
                             }
                         }}
@@ -1474,7 +1474,7 @@ namespace GameDamageCalculator.Database
                             Effect = "자신 - 자신의 스킬 1회 발동 시 자신에게 물피증 29%(3턴), 모든 공격 3회 발동 후 시전자 물공 50%만큼 생명력 회복",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SkillOnly, TriggerCount = 1, Buff = new BuffSet { Dmg_Dealt_Type = 29 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SkillOnly, TriggerCount = 1, Buff = new BuffSet { Dmg_Dealt_Phys = 29 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 3, TriggeredHealAtkRatio = 50 }
                             }
                         }},
@@ -1482,7 +1482,7 @@ namespace GameDamageCalculator.Database
                             Effect = "자신 - 자신의 스킬 1회 발동 시 자신에게 물피증 35%(3턴), 모든 공격 3회 발동 후 시전자 물공 55%만큼 생명력 회복",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SkillOnly, TriggerCount = 1, Buff = new BuffSet { Dmg_Dealt_Type = 35 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SkillOnly, TriggerCount = 1, Buff = new BuffSet { Dmg_Dealt_Phys = 35 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 3, TriggeredHealAtkRatio = 55 }
                             }
                         }}
@@ -1600,7 +1600,7 @@ namespace GameDamageCalculator.Database
                                     Target = EffectTarget.Self,
                                     Type = PersistentEffectType.Buff,
                                     IsConditional = true,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 // 불굴: 사망 시 생명력 1로 부활, 피격 8회까지 사망 무효 (전투당 1회). 적군 사망 시 잔여 피격 횟수 +1 (8 상한)
                                 new PersistentEffect {
                                     Target = EffectTarget.Self,
@@ -1628,7 +1628,7 @@ namespace GameDamageCalculator.Database
                                     ApplyMode = ApplyMode.Triggered,
                                     TriggerCondition = TriggerCondition.OnRevival,
                                     Duration = 3,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } }
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } }
                             }
                         }},
                         { 1, new PassiveLevelData {
@@ -1645,7 +1645,7 @@ namespace GameDamageCalculator.Database
                                     Target = EffectTarget.Self,
                                     Type = PersistentEffectType.Buff,
                                     IsConditional = true,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 // 불굴: 사망 시 생명력 1로 부활, 피격 8회까지 사망 무효 (전투당 1회). 적군 사망 시 잔여 피격 횟수 +1 (8 상한)
                                 new PersistentEffect {
                                     Target = EffectTarget.Self,
@@ -1673,7 +1673,7 @@ namespace GameDamageCalculator.Database
                                     ApplyMode = ApplyMode.Triggered,
                                     TriggerCondition = TriggerCondition.OnRevival,
                                     Duration = 3,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 20 } }
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } }
                             }
                         }}
                     },
@@ -2037,7 +2037,7 @@ namespace GameDamageCalculator.Database
                                         Target = EffectTarget.Self, 
                                         Type = PersistentEffectType.Buff, 
                                         IsConditional = true, 
-                                        Buff = new BuffSet { Dmg_Dealt_Type = 33 } }
+                                        Buff = new BuffSet { Dmg_Dealt_Phys = 33 } }
                             }, 
                             Effect = "자신 - 물피증33%[3턴]" } }
                         }
@@ -4095,7 +4095,7 @@ namespace GameDamageCalculator.Database
                                 // 아군(공격형): 치명타 피해 31% 증가 [상시]
                                 new PersistentEffect { Target = EffectTarget.Party, TargetClasses = new[] { "공격형" }, Type = PersistentEffectType.Buff, Buff = new BuffSet { Cri_Dmg = 31 } },
                                 // 모든 아군: 물리 피해량 19% 증가[3턴], 효과 저항 31% 증가[3턴]
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 19, Eff_Res = 31 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 19, Eff_Res = 31 } },
                                 // 모든 적군: 받는 회복량 44% 감소 [상시] (모델 필드 없음 → Effect 텍스트)
                             },
                             Effect = "[상시] 자신 모든 피해 면역[2턴], 사망 시 생명력 80%로 부활(전투당 1회). 공격형 아군 치명타 피해 +31%. 모든 아군 물리 피해량 +19%[3턴]·효과 저항 +31%[3턴]. 모든 적군 받는 회복량 44% 감소. 전투 시작 시 공격형 영웅 3명 이상일 때 공격력 최고 적군에 [전뢰의 표식](치확·약확 50% 감소)"
@@ -4111,7 +4111,7 @@ namespace GameDamageCalculator.Database
                                     TriggerCondition = TriggerCondition.SelfDeath,
                                     Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } },
                                 new PersistentEffect { Target = EffectTarget.Party, TargetClasses = new[] { "공격형" }, Type = PersistentEffectType.Buff, Buff = new BuffSet { Cri_Dmg = 31 } },
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 19, Eff_Res = 31 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 19, Eff_Res = 31 } },
                                 // 6초월: 부활 시 모든 피해 무효화[피격 2회] + 디버프 해제 2개 + 물리 피해량 +19%[3턴] (전투당 1회)
                                 new PersistentEffect {
                                     Target = EffectTarget.Self,
@@ -4134,7 +4134,7 @@ namespace GameDamageCalculator.Database
                                     TriggerCondition = TriggerCondition.OnRevival,
                                     OncePerBattle = true,
                                     Duration = 3,
-                                    Buff = new BuffSet { Dmg_Dealt_Type = 19 } },
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 19 } },
                             },
                             Effect = "강화: 부활 시 생명력 100%, 받는 회복량 감소 52%. 6초월: 부활 시 모든 피해 무효화[피격 2회] + 디버프 해제 2개 + 물리 피해량 +19%[3턴] (전투당 1회). 모든 적군 받는 회복량 52% 감소"
                         }}
@@ -5108,7 +5108,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 모든 아군 마법 피해량 증가 17% [상시]
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 17 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 17 } },
                                 // 불굴: 사망 시 생명력 1로 부활, 피격 8회까지 사망 무효 (전투당 1회). 적군 사망 시 잔여 피격 횟수 +1 (8 상한)
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { HitCount = 8, ReviveHp = 1, OncePerBattle = true, HitCountGainOnEnemyDeath = 1, MaxHitCount = 8 } },
                                 // 불굴 발동 시 모든 아군: 시전자 마법 공격력 55% 회복
@@ -5122,7 +5122,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 강화: 마법 피해량 증가 20%
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { HitCount = 8, ReviveHp = 1, OncePerBattle = true, HitCountGainOnEnemyDeath = 1, MaxHitCount = 8 } },
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, TriggeredHealAtkRatio = 55 },
                                 // 아군(자신 포함) 스킬 2회 발동마다: 모든 적군 마법 50% 1회 + 극독[100%][2턴] + 받는 회복량 감소 20% 1중첩(최대 3)
@@ -5133,7 +5133,7 @@ namespace GameDamageCalculator.Database
                         { 2, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, Revival = new Revival { HitCount = 8, ReviveHp = 1, OncePerBattle = true, HitCountGainOnEnemyDeath = 1, MaxHitCount = 8 } },
                                 // 각성: 불굴 발동 시 회복 65%
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.TriggeredHeal, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.OnRevival, TriggeredHealAtkRatio = 65 },
@@ -5835,14 +5835,14 @@ namespace GameDamageCalculator.Database
                             Effect = "마법 피해량 24% 증가, 약점 공격 확률 32% 증가 [상시], 스킬 발동 시 공격력 95% 비례 회복",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 24, Wek = 32 } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 24, Wek = 32 } }
                             }
                         } },
                         { 1, new PassiveLevelData {
                             Effect = "마법 피해량 29% 증가, 약점 공격 확률 39% 증가 [상시], 스킬 발동 시 공격력 95% 비례 회복",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 29, Wek = 39 } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 29, Wek = 39 } }
                             }
                         } }
                     },
@@ -6146,7 +6146,7 @@ namespace GameDamageCalculator.Database
                     {
                         { 6, new PassiveTranscend { 
                             Effects = new List<PersistentEffect> {
-                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 35 } }
+                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 35 } }
             }
                         }}
                     }
@@ -7078,7 +7078,7 @@ namespace GameDamageCalculator.Database
                             Effect = "자신 모든 피해 무효화[피격 3회], 권능(전투당 1회) + 발동 시 마법 공격력의 135% 보호막[3턴]",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 17 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 17 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Authority, Authority = new Authority { OncePerBattle = true, ShieldAtkRatio = 135, ShieldDuration = 3 } }
                             }
@@ -7098,7 +7098,7 @@ namespace GameDamageCalculator.Database
                             Effect = "자신 모든 피해 무효화[피격 3회], 권능(전투당 1회) + 발동 시 마법 공격력의 135% 보호막[3턴]",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Authority, Authority = new Authority { OncePerBattle = true, ShieldAtkRatio = 135, ShieldDuration = 3 } }
                             }
@@ -8216,7 +8216,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 자신 마법 피해량 증가 [상시]
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 24 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 24 } },
                                 // 모든 아군 마비 면역 [2턴]
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Paralysis }, Duration = 2 } },
                                 // 스킬 1회당 시전자 마법공격력 45% 보호막 [2턴] (나타 2초월과 동일 패턴: 모든 아군 스킬 시전 시 시전자 보호막)
@@ -8227,7 +8227,7 @@ namespace GameDamageCalculator.Database
                         { 1, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 29 } },
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 29 } },
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Paralysis }, Duration = 2 } },
                                 // 스킬 1회당 시전자 마법공격력 45% 보호막 [2턴]
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SkillOnly, Duration = 2, Buff = new BuffSet { Shield_AtkRatio = 45 } }
@@ -8673,7 +8673,7 @@ namespace GameDamageCalculator.Database
                             // 레벨업 스택(공격력 3%/레벨, 최대 30레벨)·역경을 이겨낸 자(스테이지 단계비례 피증 2%)는 동적 → Effect 텍스트
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 17 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 17 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Eff_Res = 40 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, OncePerBattle = true, Revival = new Revival { ReviveHpPercent = 80, OncePerBattle = true } }
@@ -8684,7 +8684,7 @@ namespace GameDamageCalculator.Database
                             // 강화: 마법 피해량 증가 20%, 부활 시 생명력 100%, 효과 저항 증가 49%
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, Buff = new BuffSet { Eff_Res = 49 } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.DamageNullification, DamageNullification = new DamageNullification { HitCount = 3, Type = DamageNullType.All } },
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Revival, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.SelfDeath, OncePerBattle = true, Revival = new Revival { ReviveHpPercent = 100, OncePerBattle = true } }
@@ -8736,7 +8736,7 @@ namespace GameDamageCalculator.Database
                                 // 강화: 아군 2명(자신 제외) 마법 피해량 증가 10% [2턴]
                                 Effects = new List<SkillEffect>
                                 {
-                                    new SkillEffect { Target = EffectTarget.Party, TargetCount = 2, Type = SkillEffectType.Buff, Duration = 2, Buff = new BuffSet { Dmg_Dealt_Type = 10 } }
+                                    new SkillEffect { Target = EffectTarget.Party, TargetCount = 2, Type = SkillEffectType.Buff, Duration = 2, Buff = new BuffSet { Dmg_Dealt_Mag = 10 } }
                                 },
                                 Effect = "강화: 아군 2명(자신 제외) 마법 피해량 증가 10% [2턴]"
                                 } }
@@ -9394,7 +9394,7 @@ namespace GameDamageCalculator.Database
                             // 2초월: 자신 마법 피해량 증가 29% [5턴 지속]
                             { 2, new SkillTranscend { Effects = new List<SkillEffect>
                             {
-                                new SkillEffect { Target = EffectTarget.Self, Type = SkillEffectType.Buff, Duration = 5, Buff = new BuffSet { Dmg_Dealt_Type = 29 } }
+                                new SkillEffect { Target = EffectTarget.Self, Type = SkillEffectType.Buff, Duration = 5, Buff = new BuffSet { Dmg_Dealt_Mag = 29 } }
                             }}}
                         }
                     },
@@ -9589,7 +9589,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 마법 피해량 증가 11% [상시]
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 11 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 11 } },
                                 // 화상 면역 [2턴] (전투 시작/기본공격 1회 발동 시)
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Burn }, Duration = 2 } }
                             },
@@ -9598,7 +9598,7 @@ namespace GameDamageCalculator.Database
                         { 1, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 15 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Mag = 15 } },
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Burn }, Duration = 2 } }
                             },
                             Effect = "화상 면역[2턴], 마법 피해량 증가 15%"
@@ -11257,10 +11257,10 @@ namespace GameDamageCalculator.Database
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
                         {
                             {2, new SkillTranscend{Effects = new List<SkillEffect> {
-                                new SkillEffect { Target = EffectTarget.Party, Type = SkillEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 19 }, Duration = 3 }
+                                new SkillEffect { Target = EffectTarget.Party, Type = SkillEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 19 }, Duration = 3 }
                             }}},
                             {6, new SkillTranscend{Effects = new List<SkillEffect> {
-                                new SkillEffect { Target = EffectTarget.Party, Type = SkillEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 24 }, Duration = 3 }
+                                new SkillEffect { Target = EffectTarget.Party, Type = SkillEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 24 }, Duration = 3 }
                             }}}
                         }
                     },
@@ -12448,6 +12448,7 @@ namespace GameDamageCalculator.Database
                                     ApplyMode = ApplyMode.Triggered,
                                     TriggerCondition = TriggerCondition.AllAttack,
                                     TriggerCount = 2,
+                                    GrantOnEntry = true,   // 「아군 후열 - 물리 공격력 증가 [2턴]」 전투 진입 시 부여 후 공격 2회마다 갱신
                                     Duration = 2,
                                     Buff = new BuffSet { Atk_Rate = 23 } }
                             }
@@ -12468,6 +12469,7 @@ namespace GameDamageCalculator.Database
                                     ApplyMode = ApplyMode.Triggered,
                                     TriggerCondition = TriggerCondition.AllAttack,
                                     TriggerCount = 2,
+                                    GrantOnEntry = true,   // 전투 진입 시 부여 후 공격 2회마다 갱신
                                     Duration = 3,   // 시뮬은 항상 2초월+ → 턴 상승(2→3) 반영
                                     Buff = new BuffSet { Atk_Rate = 27 } }
                             }
@@ -14089,7 +14091,14 @@ namespace GameDamageCalculator.Database
                             Effect="모든 아군 감전 면역 2턴(기본공격 1회 시 갱신). 아군 후열 물리피증 20% 2턴(모든 공격 2회 시 갱신)",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                // 아군 후열 - 물리 피해량 증가 [2턴]: 전투 진입 시 부여 + 자신의 모든 공격 2회 발동 시 갱신 (지크 「나만 믿어」와 같은 처리).
+                                //   물리 한정(Dmg_Dealt_Phys) — 마법형 수령자에게는 효과 없음. 관우가 죽으면 갱신이 끊겨 남은 턴 뒤 사라진다.
+                                new PersistentEffect {
+                                    Target = EffectTarget.Party, TargetSelector = TargetSelector.BackRowAlly,
+                                    Type = PersistentEffectType.Buff, IsConditional = true,
+                                    ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 2,
+                                    GrantOnEntry = true, Duration = 2,
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Shock }, Duration = 2 } }
                             }
                         }},
@@ -14097,7 +14106,12 @@ namespace GameDamageCalculator.Database
                             Effect="모든 아군 감전 면역 2턴(기본공격 1회 시 갱신). 아군 후열 물리피증 20% 3턴(모든 공격 2회 시 갱신)",
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 20 } },
+                                new PersistentEffect {
+                                    Target = EffectTarget.Party, TargetSelector = TargetSelector.BackRowAlly,
+                                    Type = PersistentEffectType.Buff, IsConditional = true,
+                                    ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 2,
+                                    GrantOnEntry = true, Duration = 3,   // 강화: 턴 상승 2→3
+                                    Buff = new BuffSet { Dmg_Dealt_Phys = 20 } },
                                 new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Immunity, StatusImmunity = new StatusImmunity { Types = new[] { StatusEffectType.Shock }, Duration = 2 } }
                             }
                         }}
@@ -14106,7 +14120,13 @@ namespace GameDamageCalculator.Database
                     {
                         { 2, new PassiveTranscend { 
                             Effects = new List<PersistentEffect> {
-                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Cri_Dmg = 40 } }
+                // 2초월 [아군 후열] 치명타 피해 증가 40% [3턴] — 전투 진입 시 부여 + 자신의 모든 공격 2회 발동 시 갱신 (위 물리 피해량과 같은 발동).
+                new PersistentEffect {
+                    Target = EffectTarget.Party, TargetSelector = TargetSelector.BackRowAlly,
+                    Type = PersistentEffectType.Buff, IsConditional = true,
+                    ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.AllAttack, TriggerCount = 2,
+                    GrantOnEntry = true, Duration = 3,
+                    Buff = new BuffSet { Cri_Dmg = 40 } }
             }
                         }}
                     }
@@ -16733,7 +16753,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 모든 아군 물리 피해량 증가 11% [상시]
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 11 } }
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 11 } }
                             },
                             Effect = "[상시] 모든 아군 물리 피해량 +11%"
                         }},
@@ -16741,7 +16761,7 @@ namespace GameDamageCalculator.Database
                             Effects = new List<PersistentEffect>
                             {
                                 // 강화: 물리 피해량 증가 15%
-                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Type = 15 } },
+                                new PersistentEffect { Target = EffectTarget.Party, Type = PersistentEffectType.Buff, Buff = new BuffSet { Dmg_Dealt_Phys = 15 } },
                                 // 2초월: 자신 물리 공격력 160% 보호막 [3턴] (라운드당 1회)
                                 new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, RefreshEachRound = true, Duration = 3, Buff = new BuffSet { Shield_AtkRatio = 160 } }
                             },
@@ -17243,7 +17263,7 @@ namespace GameDamageCalculator.Database
                         { 0, new PassiveLevelData {
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, StacksPerTrigger = 1, MaxStacks = 4, IsPerStack = true, Buff = new BuffSet { Dmg_Dealt_Type = 11 } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, StacksPerTrigger = 1, MaxStacks = 4, IsPerStack = true, Buff = new BuffSet { Dmg_Dealt_Phys = 11 } }
                             },
                             Effect = "자신: 적 1명 사망 시 사냥술 1중첩[최대 4중첩]. 사냥술(중첩) 주는 물리 피해량 +11%"
                         }},
@@ -17251,7 +17271,7 @@ namespace GameDamageCalculator.Database
                             // 강화: 물리 피해량 증가 13% (사냥술 중첩당)
                             Effects = new List<PersistentEffect>
                             {
-                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, StacksPerTrigger = 1, MaxStacks = 4, IsPerStack = true, Buff = new BuffSet { Dmg_Dealt_Type = 13 } }
+                                new PersistentEffect { Target = EffectTarget.Self, Type = PersistentEffectType.Buff, ApplyMode = ApplyMode.Triggered, TriggerCondition = TriggerCondition.EnemyDeath, StacksPerTrigger = 1, MaxStacks = 4, IsPerStack = true, Buff = new BuffSet { Dmg_Dealt_Phys = 13 } }
                             },
                             Effect = "강화: 사냥술 중첩당 주는 물리 피해량 +13%(최대 4중첩). 적 1명 사망 시 1중첩"
                         }}
@@ -18042,7 +18062,7 @@ namespace GameDamageCalculator.Database
                             { 6, new SkillTranscend {
                                 Effects = new List<SkillEffect>
                                 {
-                                    new SkillEffect { Target = EffectTarget.Self, Type = SkillEffectType.Buff, Duration = 5, Buff = new BuffSet { Dmg_Dealt_Type = 33 } }
+                                    new SkillEffect { Target = EffectTarget.Self, Type = SkillEffectType.Buff, Duration = 5, Buff = new BuffSet { Dmg_Dealt_Phys = 33 } }
                                 },
                                 Effect = "6초월: 주는 물리 피해량 +33%[5턴]" } }
                         }

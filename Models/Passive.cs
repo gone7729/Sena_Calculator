@@ -27,6 +27,12 @@ namespace GameDamageCalculator.Models
             return LevelData.TryGetValue(key, out var data) ? data : new PassiveLevelData();
         }
 
+        /// <summary>열 제한(TargetSelector = BackRowAlly/FrontRowAlly — "아군 후열"·"아군 전열") 매칭. 수령자 열을 모르면(null) 통과, 전열이 확실할 때만 제외.</summary>
+        private static bool RowMatches(Effects.PersistentEffect e, bool? recipientIsBack)
+            => e.TargetSelector == Effects.TargetSelector.BackRowAlly ? recipientIsBack != false
+             : e.TargetSelector == Effects.TargetSelector.FrontRowAlly ? recipientIsBack != true
+             : true;
+
         public PassiveTranscend GetTranscendBonus(int level)
         {
             var result = new PassiveTranscend();
@@ -113,7 +119,7 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 턴제 버프 (조건부, Self + Party 모두 포함)
         /// </summary>
-        public TimedBuff GetConditionalSelfBuff(bool isEnhanced, int transcendLevel, bool isAwakened = false)
+        public TimedBuff GetConditionalSelfBuff(bool isEnhanced, int transcendLevel, bool isAwakened = false, bool? ownerIsBack = null)
         {
             var result = new TimedBuff();
             var levelData = GetLevelData(isEnhanced, isAwakened);
@@ -123,7 +129,8 @@ namespace GameDamageCalculator.Models
                 foreach (var e in levelData.Effects)
                 {
                     if (e.Type == Effects.PersistentEffectType.Buff && e.IsConditional
-                        && (e.Target == Effects.EffectTarget.Self || e.Target == Effects.EffectTarget.Party)
+                        && (e.Target == Effects.EffectTarget.Self
+                            || (e.Target == Effects.EffectTarget.Party && RowMatches(e, ownerIsBack)))   // 열 한정 파티 버프는 보유자도 그 열일 때만
                         && e.Buff != null)
                         result.Add(e.Buff);
                 }
@@ -171,7 +178,11 @@ namespace GameDamageCalculator.Models
         /// <summary>
         /// 아군용 턴제 버프 (조건부 PartyBuff)
         /// </summary>
-        public TimedBuff GetConditionalPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null, bool isAwakened = false)
+        /// <remarks>recipientIsBack: 열 한정 효과(지크·관우 "아군 후열")를 반대 열 수령자에게 주지 않는다(모르면 통과).
+        ///   skipTriggered: 공격 발동형(ApplyMode.Triggered) 버프를 뺀다 — 전투 시뮬레이터는 그 버프를 발동 시점에 직접 부여하므로
+        ///   스탯 스냅샷에 또 넣으면 이중 적용이 된다(2026-12-02: 지크 후열 물공 증가가 전원 스탯에 상시로 들어가 있었다).</remarks>
+        public TimedBuff GetConditionalPartyBuff(bool isEnhanced, int transcendLevel, string recipientClass = null, bool isAwakened = false,
+            bool? recipientIsBack = null, bool skipTriggered = false)
         {
             var result = new TimedBuff();
             var levelData = GetLevelData(isEnhanced, isAwakened);
@@ -182,7 +193,9 @@ namespace GameDamageCalculator.Models
                 {
                     if (e.Type == Effects.PersistentEffectType.Buff && e.IsConditional
                         && e.Target == Effects.EffectTarget.Party && e.Buff != null
-                        && ClassMatches(e.TargetClasses, recipientClass))
+                        && ClassMatches(e.TargetClasses, recipientClass)
+                        && RowMatches(e, recipientIsBack)
+                        && !(skipTriggered && e.ApplyMode == Effects.ApplyMode.Triggered))
                         result.Add(e.Buff);
                 }
             }

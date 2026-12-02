@@ -28,6 +28,11 @@ namespace GameDamageCalculator.Models
         // ===== 피해량 =====
         public double Dmg_Dealt { get; set; }       // 피해량%
         public double Dmg_Dealt_Type { get; set; }  // 물리/마법 피해량% (유저가 타입에 맞게 적용)
+        public double Dmg_Dealt_Phys { get; set; }  // 물리 피해량% — 물리형 수령자에게만 적용 (TypedDmgDealt)
+        public double Dmg_Dealt_Mag { get; set; }   // 마법 피해량% — 마법형 수령자에게만 적용 (TypedDmgDealt)
+        /// <summary>수령자 공격 타입에 맞는 타입 한정 피해량% (물리형=Dmg_Dealt_Phys, 마법형=Dmg_Dealt_Mag).
+        ///   2026-12-02 유저 지적: 관우 물리 피해량 증가가 마법형 영웅에게 적용되던 버그 — 이전엔 Dmg_Dealt_Type 하나로 타입 구분 없이 들어갔다.</summary>
+        public double TypedDmgDealt(AttackType attackType) => attackType == AttackType.Magic ? Dmg_Dealt_Mag : Dmg_Dealt_Phys;
         public double Mark_Energeia { get; set; }   // 표식: 에네르게이아의 포화 (타입피증과 별도 적용)
         public double Mark_Purify { get; set; }     // 마력 정화 (타입피증과 별도 적용)
         public double Dmg_Dealt_Bos { get; set; }   // 보스 피해량%
@@ -74,6 +79,8 @@ namespace GameDamageCalculator.Models
             WekBonusDmg += other.WekBonusDmg;
             Dmg_Dealt += other.Dmg_Dealt;
             Dmg_Dealt_Type += other.Dmg_Dealt_Type;
+            Dmg_Dealt_Phys += other.Dmg_Dealt_Phys;
+            Dmg_Dealt_Mag += other.Dmg_Dealt_Mag;
             Mark_Energeia += other.Mark_Energeia;
             Mark_Purify += other.Mark_Purify;
             Dmg_Dealt_Bos += other.Dmg_Dealt_Bos;
@@ -117,6 +124,8 @@ namespace GameDamageCalculator.Models
             WekBonusDmg = Math.Max(WekBonusDmg, other.WekBonusDmg);
             Dmg_Dealt = Math.Max(Dmg_Dealt, other.Dmg_Dealt);
             Dmg_Dealt_Type = Math.Max(Dmg_Dealt_Type, other.Dmg_Dealt_Type);
+            Dmg_Dealt_Phys = Math.Max(Dmg_Dealt_Phys, other.Dmg_Dealt_Phys);
+            Dmg_Dealt_Mag = Math.Max(Dmg_Dealt_Mag, other.Dmg_Dealt_Mag);
             Mark_Energeia = Math.Max(Mark_Energeia, other.Mark_Energeia);
             Mark_Purify = Math.Max(Mark_Purify, other.Mark_Purify);
             Dmg_Dealt_Bos = Math.Max(Dmg_Dealt_Bos, other.Dmg_Dealt_Bos);
@@ -164,6 +173,8 @@ namespace GameDamageCalculator.Models
             if (other.WekBonusDmgPerHit) WekBonusDmgPerHit = other.WekBonusDmgPerHit;
             if (other.Dmg_Dealt != 0) Dmg_Dealt = other.Dmg_Dealt;
             if (other.Dmg_Dealt_Type != 0) Dmg_Dealt_Type = other.Dmg_Dealt_Type;
+            if (other.Dmg_Dealt_Phys != 0) Dmg_Dealt_Phys = other.Dmg_Dealt_Phys;
+            if (other.Dmg_Dealt_Mag != 0) Dmg_Dealt_Mag = other.Dmg_Dealt_Mag;
             if (other.Mark_Energeia != 0) Mark_Energeia = other.Mark_Energeia;
             if (other.Mark_Purify != 0) Mark_Purify = other.Mark_Purify;
             if (other.Dmg_Dealt_Bos != 0) Dmg_Dealt_Bos = other.Dmg_Dealt_Bos;
@@ -208,6 +219,8 @@ namespace GameDamageCalculator.Models
                 WekBonusDmg = WekBonusDmg,
                 Dmg_Dealt = Dmg_Dealt,
                 Dmg_Dealt_Type = Dmg_Dealt_Type,
+                Dmg_Dealt_Phys = Dmg_Dealt_Phys,
+                Dmg_Dealt_Mag = Dmg_Dealt_Mag,
                 Mark_Energeia = Mark_Energeia,
                 Mark_Purify = Mark_Purify,
                 Dmg_Dealt_Bos = Dmg_Dealt_Bos,
@@ -251,6 +264,8 @@ namespace GameDamageCalculator.Models
             WekBonusDmg = 0;
             Dmg_Dealt = 0;
             Dmg_Dealt_Type = 0;
+            Dmg_Dealt_Phys = 0;
+            Dmg_Dealt_Mag = 0;
             Mark_Energeia = 0;
             Mark_Purify = 0;
             Dmg_Dealt_Bos = 0;
@@ -298,6 +313,8 @@ namespace GameDamageCalculator.Models
                 WekBonusDmg = WekBonusDmg,
                 Dmg_Dealt = Dmg_Dealt,
                 Dmg_Dealt_Type = Dmg_Dealt_Type,
+                Dmg_Dealt_Phys = Dmg_Dealt_Phys,
+                Dmg_Dealt_Mag = Dmg_Dealt_Mag,
                 Mark_Energeia = Mark_Energeia,
                 Mark_Purify = Mark_Purify,
                 Dmg_Dealt_Bos = Dmg_Dealt_Bos,
@@ -345,6 +362,8 @@ namespace GameDamageCalculator.Models
                 WekBonusDmg = timedBuff.WekBonusDmg,
                 Dmg_Dealt = timedBuff.Dmg_Dealt,
                 Dmg_Dealt_Type = timedBuff.Dmg_Dealt_Type,
+                Dmg_Dealt_Phys = timedBuff.Dmg_Dealt_Phys,
+                Dmg_Dealt_Mag = timedBuff.Dmg_Dealt_Mag,
                 Mark_Energeia = timedBuff.Mark_Energeia,
                 Mark_Purify = timedBuff.Mark_Purify,
                 Dmg_Dealt_Bos = timedBuff.Dmg_Dealt_Bos,
@@ -393,6 +412,8 @@ namespace GameDamageCalculator.Models
                 WekBonusDmg = WekBonusDmg,
                 Dmg_Dealt = Dmg_Dealt,
                 Dmg_Dealt_Type = Dmg_Dealt_Type,
+                Dmg_Dealt_Phys = Dmg_Dealt_Phys,
+                Dmg_Dealt_Mag = Dmg_Dealt_Mag,
                 Mark_Energeia = Mark_Energeia,
                 Mark_Purify = Mark_Purify,
                 Dmg_Dealt_Bos = Dmg_Dealt_Bos,

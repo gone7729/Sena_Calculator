@@ -192,6 +192,7 @@ namespace GameDamageCalculator.Services
             double totalDmgDealtType = characterStats.Dmg_Dealt_Type + transcendStats.Dmg_Dealt_Type
                 + setBonus.Dmg_Dealt_Type + accessoryStats.Dmg_Dealt_Type
                 + totalBuffs.Dmg_Dealt_Type + characterPassiveBuff.Dmg_Dealt_Type
+                + totalBuffs.TypedDmgDealt(atkType) + characterPassiveBuff.TypedDmgDealt(atkType)   // 물리/마법 한정 피해량 — 자기 공격 타입 것만
                 + totalBuffs.Mark_Energeia + characterPassiveBuff.Mark_Energeia
                 + totalBuffs.Mark_Purify + characterPassiveBuff.Mark_Purify;
             result.DebugLog.AppendLine($"  ★ 합계: {totalDmgDealtType}%");
@@ -391,6 +392,9 @@ namespace GameDamageCalculator.Services
                 totalAtkRate, scalingBonus.Cri, scalingBonus.DmgRdc,
                 permanentAtkRate, timedAtkRate, petAtkRate
             );
+            // 물리/마법 한정 피해량 버프(Dmg_Dealt_Phys/Mag)는 자기 공격 타입 것만 타입피증에 합산.
+            //   2026-12-02 유저 지적: 관우 「만인지적」 물리 피해량 증가가 마법형(나타·미호·쥬리)에게 적용되던 버그.
+            result.DisplayStats.Dmg_Dealt_Type += totalBuffs.TypedDmgDealt(atkType) + characterPassiveBuff.TypedDmgDealt(atkType);
             result.DisplayStats.Eff_Acc += passiveFlatBonus.Eff_Acc;   // 패시브 효과 적용 확률 (파이 「영원한 불꽃」 +26)
             result.StatDmgRdc = characterStats.Dmg_Rdc + transcendStats.Dmg_Rdc + setBonus.Dmg_Rdc
                 + equipmentStats.MainStats.Dmg_Rdc + scalingBonus.DmgRdc;
@@ -449,7 +453,7 @@ namespace GameDamageCalculator.Services
             if (input.IsPassiveConditionMet)
             {
                 var timedBuff = input.Character.Passive.GetConditionalSelfBuff(
-                    input.IsSkillEnhanced, input.TranscendLevel, input.IsAwakened);
+                    input.IsSkillEnhanced, input.TranscendLevel, input.IsAwakened, input.Formation?.IsBackPosition);
                 if (timedBuff != null) timed.Add(timedBuff);
             }
 

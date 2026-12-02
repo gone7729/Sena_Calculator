@@ -25,7 +25,7 @@ static Dictionary<string, double> NonZeroBuff(BuffSet b)
     Put("wekDmg", b.Wek_Dmg);
     Put("wekBonusDmg", b.WekBonusDmg);
     Put("dmgDealt", b.Dmg_Dealt);
-    Put("dmgDealtType", b.Dmg_Dealt_Type);
+    Put("dmgDealtType", b.Dmg_Dealt_Type + b.Dmg_Dealt_Phys + b.Dmg_Dealt_Mag);   // 웹은 유저가 타입에 맞게 적용 — 종전 내보내기 값 유지
     Put("markEnergeia", b.Mark_Energeia);
     Put("markPurify", b.Mark_Purify);
     Put("dmgDealtBoss", b.Dmg_Dealt_Bos);
@@ -434,7 +434,7 @@ var heroes = CharacterDb.Characters.Select(c =>
         if (b.Atk_Rate > 0) tags.Add("물공증");
         if (b.MagicAtk_Rate > 0) tags.Add("마공증");
         if (b.Dmg_Dealt > 0) tags.Add("피증");
-        if (b.Dmg_Dealt_Type > 0 || b.Mark_Energeia > 0 || b.Mark_Purify > 0)
+        if (b.Dmg_Dealt_Type + b.Dmg_Dealt_Phys + b.Dmg_Dealt_Mag > 0 || b.Mark_Energeia > 0 || b.Mark_Purify > 0)
             tags.Add(isMagic ? "마피증" : "물피증");
         if (b.Cri_Dmg > 0) tags.Add("치피증");
         if (b.Wek_Dmg > 0) tags.Add("약피증");

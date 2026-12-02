@@ -624,7 +624,7 @@ namespace GameDamageCalculator.Services.Optimizer
             var partyBuffConfigs = BuildPartyBuffConfigs(config, charIndex);
             var partyEffects = new EffectManager();
             partyEffects.AddEffects(EffectConverter.FromBuffConfigs(
-                partyBuffConfigs, config.AllyPet, config.PetStar, config.PetEnhance, battleChar.Character.Type));
+                partyBuffConfigs, config.AllyPet, config.PetStar, config.PetEnhance, battleChar.Character.Type, battleChar.IsBackPosition));
             var (partyPerm, partyTimed, partyPet) = partyEffects.GetSeparatedBuffs();
             var totalDebuffs = partyEffects.GetTotalDebuffs();
 
@@ -733,7 +733,7 @@ namespace GameDamageCalculator.Services.Optimizer
                 bool enh = bc.IsSkillEnhanced; int tx = bc.TranscendLevel;
                 // 패시브 파티버프: 상시는 상시 묶음, 조건부는 턴제 묶음.
                 MaxPerm(bc.Character.Passive?.GetPartyBuff(enh, tx, dealerClass, bc.IsAwakened));
-                MaxTimed(bc.Character.Passive?.GetConditionalPartyBuff(enh, tx, dealerClass, bc.IsAwakened));
+                MaxTimed(bc.Character.Passive?.GetConditionalPartyBuff(enh, tx, dealerClass, bc.IsAwakened, party[charIndex]?.IsBackPosition));
                 // 스킬 파티버프(턴제 묶음) — Effects + 초월. 초월 TargetCountOverride는 HighestAtkAlly 수혜 인원수.
                 foreach (var skill in bc.Character.Skills ?? System.Linq.Enumerable.Empty<Skill>())
                 {

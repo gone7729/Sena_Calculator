@@ -171,7 +171,8 @@ namespace GameDamageCalculator.Services.BattleEngine
             var partyBuffConfigs = BuildPartyBuffConfigs(config, index);
             var partyEffects = new EffectManager();
             partyEffects.AddEffects(EffectConverter.FromBuffConfigs(
-                partyBuffConfigs, config.AllyPet, config.PetStar, config.PetEnhance, battleChar.Character.Type));
+                partyBuffConfigs, config.AllyPet, config.PetStar, config.PetEnhance, battleChar.Character.Type, battleChar.IsBackPosition,
+                skipTriggeredConditional: true));   // 공격 발동형 파티 버프(지크·관우)는 전투 중 발동 시점에 부여 — 스냅샷에 넣으면 이중 적용
             if (selectorBuffs != null) partyEffects.AddEffects(selectorBuffs);   // 선정형 상시 파티 버프(수령자일 때만)
             var (partyPerm, partyTimed, partyPet) = partyEffects.GetSeparatedBuffs();
             var totalDebuffs = partyEffects.GetTotalDebuffs();
