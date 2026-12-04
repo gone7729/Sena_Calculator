@@ -141,6 +141,9 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
         if (args.Contains("noorder")) cfg.SearchActionOrder = false;
         if (args.Contains("nospd")) cfg.SearchSpeedLead = false;
     }
+    // 공격력 순위 단계의 같은 수령자 생략 — `순위전체` = 생략 끔(예전처럼 전부 탐색), `순위검증` = 생략 대상도 탐색해 결과 차이를 로그에 남김
+    if (args.Contains("순위전체")) cfg.AtkRankSkipEquivalent = false;
+    if (args.Contains("순위검증")) cfg.AtkRankVerifySkip = true;
     return cfg;
 }
 
@@ -1799,6 +1802,9 @@ if (!loadOnly && !stageOnly)
         string finalOrder = string.Join(",", o2.BestParty.Select(x => x.Character.Name));
         Console.WriteLine($"  → {o2.BestScore:N0} (랭크 {o2.BestRankScore:N0}, 사망 {o2.BestResult?.Deaths?.Count ?? 0}) · {o2.BestFormation} 후열 {string.Join(",", o2.BestBackRow)} · 최종 순서 {finalOrder} · {sw.Elapsed.TotalMinutes:F1}분"
             + (target != null ? $" · 유저 최고점 대비 {Gap(o2.BestScore, target.Value)}" : ""));
+        // 공격력 순위 단계의 중복 생략·검증 요약 — 빌드가 채택되지 않으면 로그가 버려지므로 여기서 찍는다
+        foreach (var l in o2.GearLog.Where(x => x.Contains("같은 수령자") || x.Contains("[공격력 순위·검증]")))
+            Console.WriteLine("  " + l);
         Console.WriteLine($"  [시도 기록] {trialNew}건 추가 → {System.IO.Path.GetFileName(trialPath)}");
         if (stdSnap != null) { Offer(std, stdSnap, stdTotal, stdRank, Run(stdSnap)); found.Add(stdSnap); }
         if (peak != null)

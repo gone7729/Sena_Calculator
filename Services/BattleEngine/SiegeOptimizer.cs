@@ -190,6 +190,12 @@ namespace GameDamageCalculator.Services.BattleEngine
         //       부옵 1티어 이동·부옵 교체·메인옵 교체 중 "순위 격차 1당 점수 손실"이 가장 작은 수를 반복
         //   (3) 강제를 풀고 정식 빔으로 재탐색해 랭크 점수가 오를 때만 채택한다(무회귀). 속공 부옵은 건드리지 않는다.
         public bool SearchAtkRank { get; set; }
+        // 공격력 순위 (1)단계의 중복 생략 (2026-12-03, 시도 기록 8,700건 집계: 이 단계 평가의 40%가 앞 평가와 같은 결과, 28%가 현재 빌드와 같은 점수).
+        //   현재 로테에 순위만 강제해 본 점수(서명)가 강제 없는 점수와 같으면 수령자가 지금과 같고, 앞서 탐색한 순서의 서명과 같으면
+        //   그 순서와 수령자가 같다 → 로테 재탐색(1회 수 분)을 하지 않고 앞 결과를 그대로 쓴다. 엄밀한 동치는 아니다(다른 로테에서는
+        //   수령자가 갈릴 수 있음) — AtkRankVerifySkip을 켜면 생략 대상도 실제로 탐색해 결과가 달랐는지 로그에 남긴다.
+        public bool AtkRankSkipEquivalent { get; set; } = true;
+        public bool AtkRankVerifySkip { get; set; }
 
         // ── 탐색 경로 (2026-11-20 유저 방침) ──
         //   정석(Standard): 기본 탐색 + 로테 다듬기 + 공격 로테·생존 보강 + 순서 편집·생존 보강. 속공 순서·공격력 순위처럼 "템 옵션을 따로 손봐야"
@@ -1120,21 +1126,54 @@ namespace GameDamageCalculator.Services.BattleEngine
 
             // (1) 순위 강제 탐색: 1순위 후보 5명 → 상위 2명에 대해 2순위까지(대상 2명 이상인 버프가 있을 때만).
             var cands = new List<(List<int> Order, SiegeBattleResult R, List<RotationDecision> Plan)>();
-            for (int a = 0; a < party.Count; a++)
+            // 중복 생략 — AtkRankSkipEquivalent 설명 참조. 서명 = 현재 로테에 순위만 강제한 점수.
+            bool skipOn = config.AtkRankSkipEquivalent, verifySkip = config.AtkRankVerifySkip;
+            var freeNow0 = skipOn ? ScoreOnPlan(config, party, formation, best.BestRotationPlan) : null;
+            var sigSeen = new Dictionary<(double, double), int>();
+            int skipSame = 0, skipDup = 0, verifyDiff = 0;
+            void TryForced(List<int> o, IEnumerable<List<RotationDecision>> extra)
             {
-                var o = new List<int> { a };
-                var (r, p) = ForcedSearch(o, wScreen, new[] { best.BestRotationPlan });
-                if (r != null) cands.Add((o, r, p));
+                (double, double) sig = default;
+                int dupOf = -1; bool same = false;
+                if (skipOn && freeNow0 != null)
+                {
+                    var fs = ForcedScore(o, best.BestRotationPlan);
+                    sig = (fs.RankScore, fs.TotalScore);
+                    if (sig == (freeNow0.RankScore, freeNow0.TotalScore)) same = true;
+                    else if (sigSeen.TryGetValue(sig, out int ci)) dupOf = ci;
+                    if (same) skipSame++; else if (dupOf >= 0) skipDup++;
+                    if (!verifySkip)
+                    {
+                        if (same) return;                                                       // 수령자가 지금과 같다 — 현재 빌드 그대로
+                        if (dupOf >= 0) { cands.Add((o, cands[dupOf].R, cands[dupOf].Plan)); return; }   // 앞 순서와 같다 — 결과 재사용
+                    }
+                }
+                var (r, p) = ForcedSearch(o, wScreen, extra);
+                if (r == null) return;
+                if (verifySkip && (same || dupOf >= 0))
+                {
+                    double expect = same ? best.BestRankScore : cands[dupOf].R.RankScore;
+                    if (Math.Abs(r.RankScore - expect) > 0.5)
+                    {
+                        verifyDiff++;
+                        best.GearLog.Add($"[공격력 순위·검증] {OrderStr(o)} 생략 대상({(same ? "현재와 같음" : "앞 순서 " + OrderStr(cands[dupOf].Order) + "와 같음")})인데 탐색 결과가 다름: 예상 {expect:N0} → 실제 {r.RankScore:N0} ({r.RankScore - expect:+#,0;-#,0})");
+                    }
+                }
+                cands.Add((o, r, p));
+                if (skipOn && !same && dupOf < 0) sigSeen[sig] = cands.Count - 1;
             }
+            for (int a = 0; a < party.Count; a++)
+                TryForced(new List<int> { a }, new[] { best.BestRotationPlan });
             if (buffTargets >= 2)
                 foreach (var top in cands.OrderByDescending(c => c.R.RankScore).ThenByDescending(c => c.R.TotalScore).Take(2).ToList())
                     for (int b = 0; b < party.Count; b++)
                     {
                         if (b == top.Order[0]) continue;
-                        var o = new List<int> { top.Order[0], b };
-                        var (r, p) = ForcedSearch(o, wScreen, new[] { best.BestRotationPlan, top.Plan });
-                        if (r != null) cands.Add((o, r, p));
+                        TryForced(new List<int> { top.Order[0], b }, new[] { best.BestRotationPlan, top.Plan });
                     }
+            if (skipOn && (skipSame + skipDup) > 0)
+                best.GearLog.Add($"[공격력 순위] 같은 수령자 {(verifySkip ? "검증" : "생략")}: 현재와 같음 {skipSame}건 · 앞 순서와 같음 {skipDup}건"
+                    + (verifySkip ? $" · 탐색 결과가 달랐던 것 {verifyDiff}건" : ""));
             var atk0 = AllyAtks(config, best, party);
             best.GearLog.Add($"[공격력 순위] 현재 {AtkStr(atk0)} (팀점수 {best.BestScore:N0}) — 순위 강제 시: "
                 + string.Join(" / ", cands.OrderByDescending(c => c.R.RankScore).Select(c => $"{OrderStr(c.Order)} {c.R.TotalScore:N0}")));
