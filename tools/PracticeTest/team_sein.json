@@ -1,0 +1,769 @@
+{
+ "heroes": [
+  {
+   "name": "파이",
+   "transcend": 12,
+   "awakened": true,
+   "potential": {
+    "atk": 3,
+    "def": 3,
+    "hp": 3
+   },
+   "enhanced": {
+    "normal": true,
+    "skill1": true,
+    "skill2": true,
+    "passive": true
+   },
+   "gear": [
+    {
+     "slot": "무기",
+     "name": "무기1",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "무기",
+     "name": "무기2",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구1",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구2",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    }
+   ],
+   "accessory": {
+    "grade": 6,
+    "main": "치명타확률%",
+    "sub": "보피증%"
+   },
+   "exclusive": {
+    "atk": 247,
+    "hp": 0,
+    "def": 0,
+    "tuning": [
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     }
+    ]
+   },
+   "slot": 1
+  },
+  {
+   "name": "비스킷",
+   "transcend": 12,
+   "awakened": false,
+   "potential": {
+    "atk": 3,
+    "def": 3,
+    "hp": 3
+   },
+   "enhanced": {
+    "normal": true,
+    "skill1": true,
+    "skill2": true,
+    "passive": true
+   },
+   "gear": [
+    {
+     "slot": "무기",
+     "name": "무기1",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "약점공격확률%",
+       "tier": 6
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 1
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "무기",
+     "name": "무기2",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "약점공격확률%",
+       "tier": 4
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 3
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구1",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구2",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 4
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 3
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    }
+   ],
+   "accessory": {
+    "grade": 6,
+    "sub": "가시 반지",
+    "ring": "권능의 반지"
+   },
+   "exclusive": {
+    "atk": 247,
+    "hp": 0,
+    "def": 0,
+    "tuning": [
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     }
+    ]
+   },
+   "slot": 2
+  },
+  {
+   "name": "샤오",
+   "transcend": 12,
+   "awakened": false,
+   "potential": {
+    "atk": 3,
+    "def": 3,
+    "hp": 3
+   },
+   "enhanced": {
+    "normal": true,
+    "skill1": true,
+    "skill2": true,
+    "passive": true
+   },
+   "gear": [
+    {
+     "slot": "무기",
+     "name": "무기1",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "약점공격확률%",
+       "tier": 4
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 3
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "무기",
+     "name": "무기2",
+     "set": "복수자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구1",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 4
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 3
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구2",
+     "set": "복수자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 3
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 3
+      },
+      {
+       "stat": "공격력%",
+       "tier": 2
+      },
+      {
+       "stat": "공격력",
+       "tier": 1
+      }
+     ]
+    }
+   ],
+   "accessory": {
+    "grade": 6,
+    "sub": "보피증%",
+    "ring": "권능의 반지"
+   },
+   "exclusive": {
+    "atk": 247,
+    "hp": 0,
+    "def": 0,
+    "tuning": [
+     {
+      "option": "모든공격력",
+      "grade": "전설"
+     },
+     {
+      "option": "모든공격력",
+      "grade": "전설"
+     },
+     {
+      "option": "모든공격력",
+      "grade": "전설"
+     },
+     {
+      "option": "모든공격력",
+      "grade": "전설"
+     }
+    ]
+   },
+   "slot": 3
+  },
+  {
+   "name": "아일린",
+   "transcend": 12,
+   "awakened": true,
+   "potential": {
+    "atk": 3,
+    "def": 3,
+    "hp": 3
+   },
+   "enhanced": {
+    "normal": true,
+    "skill1": true,
+    "skill2": true,
+    "passive": true
+   },
+   "gear": [
+    {
+     "slot": "무기",
+     "name": "무기1",
+     "set": "추적자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "tier": 4
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 1
+      },
+      {
+       "stat": "약점공격확률%",
+       "tier": 3
+      },
+      {
+       "stat": "속공",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "무기",
+     "name": "무기2",
+     "set": "추적자",
+     "main": "치명타확률%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 6
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 1
+      },
+      {
+       "stat": "속공",
+       "tier": 1
+      },
+      {
+       "stat": "약점공격확률%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구1",
+     "set": "추적자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "tier": 5
+      },
+      {
+       "stat": "치명타확률%",
+       "tier": 2
+      },
+      {
+       "stat": "약점공격확률%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구2",
+     "set": "추적자",
+     "main": "공격력%",
+     "enhance": 5,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "tier": 2
+      },
+      {
+       "stat": "약점공격확률%",
+       "tier": 5
+      },
+      {
+       "stat": "치명타피해%",
+       "tier": 1
+      },
+      {
+       "stat": "공격력%",
+       "tier": 1
+      }
+     ]
+    }
+   ],
+   "accessory": {
+    "grade": 6,
+    "main": "약점공격확률%",
+    "sub": "보피증%"
+   },
+   "exclusive": {
+    "atk": 247,
+    "hp": 0,
+    "def": 0,
+    "tuning": [
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "grade": "전설"
+     }
+    ]
+   },
+   "slot": 4
+  },
+  {
+   "sheet": "진형번호5",
+   "type": "공격형",
+   "grade": "전설",
+   "name": "세인",
+   "transcend": 12,
+   "potential": {
+    "atk": 3,
+    "def": 3,
+    "hp": 3
+   },
+   "enhanced": {
+    "normal": true,
+    "skill1": true,
+    "skill2": true,
+    "passive": true
+   },
+   "gear": [
+    {
+     "slot": "무기",
+     "name": "무기1",
+     "set": "복수자",
+     "main": "치명타피해%",
+     "mainValue": 36,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "value": 8,
+       "tier": 2
+      },
+      {
+       "stat": "치명타피해%",
+       "value": 24,
+       "tier": 4
+      },
+      {
+       "stat": "약점공격확률%",
+       "value": 10,
+       "tier": 2
+      },
+      {
+       "stat": "공격력%",
+       "value": 5,
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "무기",
+     "name": "무기2",
+     "set": "복수자",
+     "main": "치명타피해%",
+     "mainValue": 36,
+     "subs": [
+      {
+       "stat": "치명타확률%",
+       "value": 8,
+       "tier": 2
+      },
+      {
+       "stat": "공격력%",
+       "value": 5,
+       "tier": 1
+      },
+      {
+       "stat": "치명타피해%",
+       "value": 18,
+       "tier": 3
+      },
+      {
+       "stat": "약점공격확률%",
+       "value": 15,
+       "tier": 3
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구1",
+     "set": "복수자",
+     "main": "공격력%",
+     "mainValue": 28,
+     "subs": [
+      {
+       "stat": "치명타피해%",
+       "value": 30,
+       "tier": 5
+      },
+      {
+       "stat": "약점공격확률%",
+       "value": 5,
+       "tier": 1
+      },
+      {
+       "stat": "치명타확률%",
+       "value": 8,
+       "tier": 2
+      },
+      {
+       "stat": "공격력%",
+       "value": 5,
+       "tier": 1
+      }
+     ]
+    },
+    {
+     "slot": "방어구",
+     "name": "방어구2",
+     "set": "복수자",
+     "main": "공격력%",
+     "mainValue": 28,
+     "subs": [
+      {
+       "stat": "공격력%",
+       "value": 5,
+       "tier": 1
+      },
+      {
+       "stat": "약점공격확률%",
+       "value": 5,
+       "tier": 1
+      },
+      {
+       "stat": "치명타피해%",
+       "value": 24,
+       "tier": 4
+      },
+      {
+       "stat": "치명타확률%",
+       "value": 12,
+       "tier": 3
+      }
+     ]
+    }
+   ],
+   "accessory": {
+    "grade": 6,
+    "main": "약점공격확률%",
+    "ring": "토벌의 반지"
+   },
+   "exclusive": {
+    "atk": 247,
+    "hp": 0,
+    "def": 0,
+    "tuning": [
+     {
+      "option": "피해증폭",
+      "value": 4.0,
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "value": 4.0,
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "value": 4.0,
+      "grade": "전설"
+     },
+     {
+      "option": "피해증폭",
+      "value": 4.0,
+      "grade": "전설"
+     }
+    ]
+   },
+   "warnings": [],
+   "slot": 5
+  }
+ ],
+ "pet": {
+  "grade": "전설",
+  "name": "윈디",
+  "enhance": 3,
+  "potentialAtkRate": 72.0
+ },
+ "_source": "2026-12-07 유저 제공 세인 스탯창(4,735/1,324/7,943/29/59/318/35/피해증폭16, 복수자4, 장신구 약확 12%) — 귀신 베기 1,093,777 대조용. 세인 외 4명 장비는 일요일 탐색 빌드에서 복사(세인 1타에는 영향 없음)"
+}

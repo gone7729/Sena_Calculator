@@ -517,7 +517,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             var enemyDebuffs = state.EnemyState.Effects.GetTotalDebuffs();
             int enemyDebuffCount = state.EnemyState.Effects.GetActiveDebuffCount();
 
-            // 디버프당 동적 피증 (PerEnemyDebuffDmgBonus) — 패시브+스킬에서 합산
+            // 대상 디버프 1개당 피해량 증가(PerEnemyDebuffDmgBonus) — 지금 스킬의 배율에 더한다(패시브 몫은 패시브 추가공격에만)
             var perDebuffBonus = PerDebuffBonusExtractor.From(
                 battleChar.Character, skill, battleChar.IsSkillEnhanced, battleChar.TranscendLevel);
 
@@ -949,14 +949,17 @@ namespace GameDamageCalculator.Services.BattleEngine
                 if (charState.StackTriggerCounters[key] < Math.Max(1, tfd.TriggerCount)) continue;
                 charState.StackTriggerCounters[key] = 0;
 
+                // 패시브의 "디버프 1개당 피해량 증가"(세인 2초월 20%)는 이 패시브 공격의 배율에만 붙는다(평타·액티브 X).
+                var pdFx = PerDebuffBonusExtractor.ToSkillEffects(PerDebuffBonusExtractor.FromPassive(
+                    charState.Source.Character.Passive, charState.Source.IsSkillEnhanced, charState.Source.TranscendLevel));
                 var synth = new Skill
                 {
                     Name = "추가공격",
                     SkillType = SkillType.Skill1,
                     LevelData = new Dictionary<int, SkillLevelData>
                     {
-                        { 0, new SkillLevelData { Ratio = tfd.AtkRatio, DefRatio = tfd.DefRatio, FixedDamage = tfd.FixedDamage, TargetCount = Math.Max(1, tfd.TargetCount), AtkCount = Math.Max(1, tfd.HitCount) } },
-                        { 1, new SkillLevelData { Ratio = tfd.AtkRatio, DefRatio = tfd.DefRatio, FixedDamage = tfd.FixedDamage, TargetCount = Math.Max(1, tfd.TargetCount), AtkCount = Math.Max(1, tfd.HitCount) } },
+                        { 0, new SkillLevelData { Ratio = tfd.AtkRatio, DefRatio = tfd.DefRatio, FixedDamage = tfd.FixedDamage, TargetCount = Math.Max(1, tfd.TargetCount), AtkCount = Math.Max(1, tfd.HitCount), Effects = pdFx } },
+                        { 1, new SkillLevelData { Ratio = tfd.AtkRatio, DefRatio = tfd.DefRatio, FixedDamage = tfd.FixedDamage, TargetCount = Math.Max(1, tfd.TargetCount), AtkCount = Math.Max(1, tfd.HitCount), Effects = pdFx } },
                     }
                 };
                 double dmg = CalculateSkillDamage(config, state, charState, synth);

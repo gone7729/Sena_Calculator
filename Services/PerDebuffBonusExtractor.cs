@@ -6,13 +6,13 @@ using GameDamageCalculator.Models.Effects;
 namespace GameDamageCalculator.Services
 {
     /// <summary>
-    /// 캐릭터의 패시브/스킬에서 "적 디버프 1개당 피해량 증가"(PerEnemyDebuffDmgBonus) 효과를 추출.
+    /// "대상이 보유한 디버프 1개당 피해량 증가"(PerEnemyDebuffDmgBonus) 효과를 추출.
     ///
-    /// 게임 룰:
-    ///  - 패시브(상시 카테고리) 내부: MaxMerge — 한 효과의 PercentPerDebuff 가장 큰 것
-    ///  - 스킬(턴제 카테고리) 내부: MaxMerge
-    ///  - 카테고리 간 (패시브 + 스킬): Add — 합산
-    /// MaxDebuffStacks는 모든 효과 중 최대값을 채택.
+    /// 게임 룰(실측 2026-12-07, 세인):
+    ///  - 디버프 1개당 N% = 그 공격의 **스킬 배율에 더한다**(DamageCalculator가 소비). 피해 증가 합이 아니다.
+    ///  - 스킬에 붙은 효과(세인 귀신 베기 6초월 50%, 레긴레이프 9%, 탄지로 4%)는 그 스킬에만.
+    ///  - 패시브에 붙은 효과(세인 2초월 20%)는 **패시브 자체 공격(N회 공격마다 추가 피해)에만** 적용 —
+    ///    평타·액티브에는 붙지 않는다(평타 치명 94,921·귀신 베기 1,093,777 둘 다 패시브 몫 0에서 일치).
     /// </summary>
     public static class PerDebuffBonusExtractor
     {
@@ -25,19 +25,20 @@ namespace GameDamageCalculator.Services
             public bool IsActive => PercentPerDebuff > 0 && MaxStacks > 0;
         }
 
-        /// <summary>
-        /// 캐릭터(공격자)의 활성 패시브 + 사용 중인 스킬에서 동적 피증을 합산.
-        /// </summary>
+        /// <summary>지금 쓰는 스킬에 붙은 디버프당 보너스. 패시브 몫은 넣지 않는다(FromPassive — 패시브 자체 공격 전용).</summary>
         public static Result From(Character character, Skill currentSkill,
-            bool isEnhanced, int transcendLevel)
-        {
-            var passive = ExtractFromPassive(character?.Passive, isEnhanced, transcendLevel);
-            var skill = ExtractFromSkill(currentSkill, isEnhanced, transcendLevel);
+            bool isEnhanced, int transcendLevel, bool isAwakened = false)
+            => ExtractFromSkill(currentSkill, isEnhanced, transcendLevel, isAwakened);
 
-            return new Result(
-                passive.PercentPerDebuff + skill.PercentPerDebuff,
-                Math.Max(passive.MaxStacks, skill.MaxStacks));
-        }
+        /// <summary>패시브에 붙은 디버프당 보너스 — 패시브 자체 공격(추가 피해)의 배율에만 더한다.</summary>
+        public static Result FromPassive(Passive passive, bool isEnhanced, int transcendLevel)
+            => ExtractFromPassive(passive, isEnhanced, transcendLevel);
+
+        /// <summary>패시브 자체 공격용 합성 스킬에 넣을 효과(없으면 null).</summary>
+        public static List<SkillEffect> ToSkillEffects(Result r)
+            => r.IsActive
+                ? new List<SkillEffect> { new SkillEffect { Target = EffectTarget.Self, Type = SkillEffectType.PerEnemyDebuffDmgBonus, PercentPerDebuff = r.PercentPerDebuff, MaxDebuffStacks = r.MaxStacks } }
+                : null;
 
         private static Result ExtractFromPassive(Passive passive, bool isEnhanced, int transcendLevel)
         {
@@ -55,14 +56,14 @@ namespace GameDamageCalculator.Services
             return new Result(percent, max);
         }
 
-        private static Result ExtractFromSkill(Skill skill, bool isEnhanced, int transcendLevel)
+        private static Result ExtractFromSkill(Skill skill, bool isEnhanced, int transcendLevel, bool isAwakened = false)
         {
             if (skill == null) return Result.Empty;
 
             double percent = 0;
             int max = 0;
 
-            var levelData = skill.GetLevelData(isEnhanced);
+            var levelData = skill.GetLevelData(isEnhanced, isAwakened);
             ScanSkill(levelData?.Effects, ref percent, ref max);
 
             var transcend = skill.GetTranscendBonus(transcendLevel);
@@ -91,15 +92,14 @@ namespace GameDamageCalculator.Services
             foreach (var e in effects)
             {
                 if (e.Type != SkillEffectType.PerEnemyDebuffDmgBonus) continue;
-                if (e.Target != EffectTarget.Self && e.Target != EffectTarget.Party && e.Target != EffectTarget.SingleAlly)
-                    continue;
+                // 대상 표기는 데이터마다 다르다(세인 = 자신, 레긴레이프·탄지로 = 적) — 어느 쪽이든 이 스킬의 배율 보너스.
                 if (e.PercentPerDebuff > percent) percent = e.PercentPerDebuff;
                 if (e.MaxDebuffStacks > max) max = e.MaxDebuffStacks;
             }
         }
 
         /// <summary>
-        /// 단순 합산 헬퍼: 디버프 개수와 효과를 받아 최종 피증% 반환.
+        /// 단순 합산 헬퍼: 디버프 개수와 효과를 받아 배율에 더할 %를 반환.
         /// </summary>
         public static double Resolve(Result result, int debuffCount)
         {

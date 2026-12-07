@@ -136,6 +136,7 @@ namespace GameDamageCalculator.Services.BattleEngine
         #region 초기화
 
         private Random _critRng;   // [표본 모드] 치명·약점 추첨용(타게팅 난수 _rng와 분리 — 기댓값 판과 같은 타게팅을 유지)
+        private bool _sampleSingleTarget = true;   // [표본 모드] 단일 타격 대상 추첨(ApplySingleTargetHit)
         private bool _debuffOverwriteOnlyIfLower = true, _debuffEqualValueRefreshes;   // 턴제 디버프 덮어쓰기 규칙(AddEnemyDebuff)
 
         private SiegeBattleState Initialize(SiegeBattleConfig config)
@@ -144,6 +145,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             _atkCounts.Clear();
             _debuffOverwriteOnlyIfLower = config.DebuffOverwriteOnlyIfLower;
             _debuffEqualValueRefreshes = config.DebuffEqualValueRefreshes;
+            _sampleSingleTarget = config.SampleSingleTarget;
             _critRng = config.CritSampleSeed.HasValue ? new Random(config.CritSampleSeed.Value) : null;
             var state = new SiegeBattleState
             {
@@ -681,13 +683,14 @@ namespace GameDamageCalculator.Services.BattleEngine
                         foreach (var target in targets)
                         {
                             bool pen = normal.PiercesImmunity(ally.Source.IsSkillEnhanced, ally.Source.TranscendLevel, ally.Source.IsAwakened);
+                            var hit = target;   // 실제로 맞은 대상(표본 판에서 단일 평타가 빗나가면 다른 적)
                             if (tc <= 1)
-                                ApplySingleTargetHit(state, ally, target, normal, isSkill: false, pen);   // 약점→최저HP / 미발동→무작위(기댓값)
+                                hit = ApplySingleTargetHit(state, ally, target, normal, isSkill: false, pen);   // 약점→최저HP / 미발동→무작위(기댓값)
                             else
                                 ApplyDamage(state, ally, target, CalcDamageToEnemy(ally, target, normal, state), normal.Name, isSkill: false, penetrate: pen, hitCount: HitCountOf(ally, normal));
-                            RegisterDotToEnemy(state, ally, target, normal);   // 평타의 DoT(화상 등) 등록
-                            RegisterRingStatusToEnemy(ally, target);           // 상태이상 반지(가시·샐러맨더·독사) — 기본 공격 시 확률 부여
-                            MaybeEnemyCounter(state, target, normal.GetLevelData(ally.Source.IsSkillEnhanced, ally.Source.IsAwakened)?.AtkCount ?? 1);
+                            RegisterDotToEnemy(state, ally, hit, normal);   // 평타의 DoT(화상 등) 등록
+                            RegisterRingStatusToEnemy(ally, hit);           // 상태이상 반지(가시·샐러맨더·독사) — 기본 공격 시 확률 부여
+                            MaybeEnemyCounter(state, hit, normal.GetLevelData(ally.Source.IsSkillEnhanced, ally.Source.IsAwakened)?.AtkCount ?? 1);
                         }
                         if (targets.Count > 0)
                         {
@@ -791,6 +794,10 @@ namespace GameDamageCalculator.Services.BattleEngine
                 if (!CountAttack($"siege_tfd:{ally.PartyIndex}:{tfd.TriggerOn}", tfd.TriggerCount, weight)) continue;
 
                 int tc = Math.Max(1, tfd.TargetCount);
+                // 패시브의 "디버프 1개당 피해량 증가"(세인 2초월 20%)는 이 패시브 공격의 배율에만 붙는다(평타·액티브 X, 실측 2026-12-07).
+                var pdPassive = GetPassiveEffects(passive, ally)
+                    .Where(e => e.Type == PersistentEffectType.PerEnemyDebuffDmgBonus && e.PercentPerDebuff > 0 && e.MaxDebuffStacks > 0)
+                    .OrderByDescending(e => e.PercentPerDebuff).FirstOrDefault();
                 var sk = new Skill
                 {
                     Name = (passive.Name ?? "패시브") + "(추가공격)",
@@ -801,6 +808,8 @@ namespace GameDamageCalculator.Services.BattleEngine
                         {
                             Ratio = tfd.AtkRatio, DefRatio = tfd.DefRatio, FixedDamage = tfd.FixedDamage,
                             TargetCount = tc, AtkCount = Math.Max(1, tfd.HitCount),
+                            Effects = pdPassive == null ? null : PerDebuffBonusExtractor.ToSkillEffects(
+                                new PerDebuffBonusExtractor.Result(pdPassive.PercentPerDebuff, pdPassive.MaxDebuffStacks)),
                         }
                     },
                 };
@@ -1110,9 +1119,32 @@ namespace GameDamageCalculator.Services.BattleEngine
         ///   (빔서치가 운 좋은 시드에 과적합하지 않도록 결정적 기댓값. 디버프·DoT·반격은 primary에만 — 근사.)
         /// 약확 100%↑이면 전부 primary(일요일 크리스 집중 기믹), 후보 1명이면 기존과 동일.
         /// </summary>
-        private void ApplySingleTargetHit(SiegeBattleState state, CharacterBattleState ally, SiegeEnemyState primary,
-            Skill skill, bool isSkill, bool pen)
+        /// <summary>[표본 모드] 단일 타격의 실제 대상을 추첨한다. 추첨했으면 weak에 약점 발동 여부를 담아 대상을 반환,
+        ///   추첨 대상이 아니면(기댓값 판·R1/R2·후보 1명·약확 100%) weak=null, primary 그대로.</summary>
+        private SiegeEnemyState DrawSingleTarget(SiegeBattleState state, CharacterBattleState ally, SiegeEnemyState primary, Skill skill, out bool? weak)
         {
+            weak = null;
+            if (_critRng == null || !_sampleSingleTarget || state.CurrentRound < 3) return primary;
+            var cands = SingleTargetCandidates(state);
+            if (!cands.Contains(primary)) cands.Add(primary);
+            double pw = WeakProb(ally, skill);
+            if (cands.Count <= 1 || pw >= 1.0) return primary;
+            bool w = _critRng.NextDouble() < pw;
+            weak = w;
+            return w ? primary : cands[_critRng.Next(cands.Count)];
+        }
+
+        /// <returns>실제로 맞은 대상 — 기댓값 판은 primary, 표본 판은 추첨된 대상(부가효과·DoT·반격이 따라간다).</returns>
+        private SiegeEnemyState ApplySingleTargetHit(SiegeBattleState state, CharacterBattleState ally, SiegeEnemyState primary,
+            Skill skill, bool isSkill, bool pen, bool? presetWeak = null)
+        {
+            // 호출부가 대상을 이미 추첨했으면(스킬: 피해 前 디버프가 맞은 대상에 붙어야 하므로) primary가 곧 실제 대상.
+            if (presetWeak.HasValue)
+            {
+                ApplyDamage(state, ally, primary, CalcDamageToEnemy(ally, primary, skill, state, forceWeak: presetWeak), skill.Name, isSkill, pen,
+                    hitCount: HitCountOf(ally, skill));
+                return primary;
+            }
             var cands = SingleTargetCandidates(state);
             if (!cands.Contains(primary)) cands.Add(primary);
             double pw = WeakProb(ally, skill);
@@ -1122,7 +1154,19 @@ namespace GameDamageCalculator.Services.BattleEngine
             if (cands.Count <= 1 || pw >= 1.0 || state.CurrentRound < 3)
             {
                 ApplyDamage(state, ally, primary, CalcDamageToEnemy(ally, primary, skill, state), skill.Name, isSkill, pen, hitCount: HitCountOf(ally, skill));
-                return;
+                return primary;
+            }
+            // [표본 모드] 대상을 실제로 추첨한다 — 약점 발동이면 primary, 아니면 후보 중 무작위 1명에 전부 들어간다.
+            //   기댓값 분산은 "일요일 친위대 피격 1회 = 크리스 쿨 −15초"를 잘게 나눠 넣어 시간축이 매끈해지는데, 실제 판은
+            //   피격이 통째로 일어나 쿨 여유 1~2초짜리 순서가 판마다 갈린다(2026-12-07 유저 지적: 샤오 약확 74%면 친위대로 자주 빠진다).
+            //   부가효과(디버프·DoT·반격)는 맞은 대상에 붙는다 — 반환값을 호출부가 쓴다(친위대에 붙은 방깎은 크리스에 없다).
+            if (_critRng != null && _sampleSingleTarget)
+            {
+                bool weak = _critRng.NextDouble() < pw;
+                var tgt = weak ? primary : cands[_critRng.Next(cands.Count)];
+                ApplyDamage(state, ally, tgt, CalcDamageToEnemy(ally, tgt, skill, state, forceWeak: weak), skill.Name, isSkill, pen,
+                    hitCount: HitCountOf(ally, skill));
+                return tgt;
             }
             double wRand = (1 - pw) / cands.Count;
             // 피해를 먼저 전부 계산한 뒤 적용(앞 적용이 뒤 계산의 잃은HP 등에 섞이지 않게).
@@ -1139,6 +1183,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             }
             foreach (var h in hits.OrderBy(h => h.T == primary ? 1 : 0))   // 분산분 먼저, primary 마지막
                 ApplyDamage(state, ally, h.T, h.Dmg, skill.Name, isSkill, pen, hitWeight: h.W, spill: h.T != primary, hitCount: HitCountOf(ally, skill));
+            return primary;
         }
 
         /// <summary>아군 → 적 데미지 (DamageCalculator). 공성전 감쇄(물/마·타겟수)·디버프 반영.
@@ -1338,8 +1383,9 @@ namespace GameDamageCalculator.Services.BattleEngine
                 IsTargetHighestMaxHp = IsHighestMaxHpEnemy(state, target),
                 SelfMaxHp = ally.MaxHp,
             };
-            // 적 디버프 1개당 피해량 증가 (세인 2초월 20%×최대4, 레긴레이프·탄지로) — 단일보스 시뮬과 같은 집계.
-            var perDebuff = PerDebuffBonusExtractor.From(character, skill, battleChar.IsSkillEnhanced, battleChar.TranscendLevel);
+            // 대상 디버프 1개당 피해량 증가(세인 귀신 베기 6초월 50%×최대4, 레긴레이프·탄지로) — 그 스킬의 배율에 더한다.
+            //   패시브 몫(세인 2초월 20%)은 패시브 추가공격 합성 스킬에만 실려 온다(ProcessTriggeredFixedDamage).
+            var perDebuff = PerDebuffBonusExtractor.From(character, skill, battleChar.IsSkillEnhanced, battleChar.TranscendLevel, battleChar.IsAwakened);
             if (perDebuff.IsActive)
             {
                 input.TargetDebuffCount = CountEnemyDebuffs(target);
@@ -2702,13 +2748,20 @@ namespace GameDamageCalculator.Services.BattleEngine
             int tc = System.Math.Max(1, skill.GetTargetCount(ally.Source.IsSkillEnhanced, ally.Source.TranscendLevel, ally.Source.IsAwakened));
             var targets = PickTargets(state, tc, ally);
             if (targets.Count == 0) return;
+            // [표본 모드] 1인기는 실제 대상을 먼저 추첨한다 — 디버프·DoT·반격이 전부 "맞은 대상"에 붙는다(빗나가면 크리스에는 안 걸림).
+            bool? drawnWeak = null;
+            if (tc <= 1 && targets.Count == 1)
+            {
+                var drawn = DrawSingleTarget(state, ally, targets[0], skill, out drawnWeak);
+                if (drawnWeak.HasValue) targets = new List<SiegeEnemyState> { drawn };
+            }
             // 툴팁 순서: 적 대상 효과(디버프·턴감소·버프해제)를 피해 前에 적용 → 같은 스킬 피해가 증폭/면역관통/보호막관통.
             ApplySkillEffects(state, ally, skill, targets, preDamage: true);
             foreach (var target in targets)
             {
                 bool pen = skill.PiercesImmunity(ally.Source.IsSkillEnhanced, ally.Source.TranscendLevel, ally.Source.IsAwakened);   // 레벨 or 초월 관통
                 if (tc <= 1)
-                    ApplySingleTargetHit(state, ally, target, skill, isSkill: true, pen);   // 약점→최저HP / 미발동→무작위(기댓값)
+                    ApplySingleTargetHit(state, ally, target, skill, isSkill: true, pen, drawnWeak);   // 약점→최저HP / 미발동→무작위(기댓값·표본은 추첨)
                 else
                     ApplyDamage(state, ally, target, CalcDamageToEnemy(ally, target, skill, state), skill.Name, isSkill: true, penetrate: pen, hitCount: HitCountOf(ally, skill));
                 RegisterDotToEnemy(state, ally, target, skill);   // 스킬의 DoT(화상·출혈 등) 등록

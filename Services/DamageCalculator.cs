@@ -191,6 +191,16 @@ namespace GameDamageCalculator.Services
             // 초월 배율 오버라이드(선언값 = 최종값). 예: 에반 연속공격 2초월 물리 170%/방어 200%.
             var txOverride = input.Skill?.GetTranscendBonus(input.TranscendLevel);
             double effRatio = txOverride?.RatioOverride ?? levelData?.Ratio ?? 100;
+            // 대상 디버프 1개당 피해량 증가(PerEnemyDebuffDmgBonus) = 스킬 배율에 더한다(타격마다).
+            //   실측 2026-12-07(세인 귀신 베기 6초월 "디버프 1개당 50% [최대 4개]", 일요일 크리스·디버프 4개 이상):
+            //   690% + 50%×4 = 890%로 치명+약점 1,093,777 자릿수 일치. 피해 증가 합(복수자·보스·1인기)에 넣으면 +50% 과대.
+            //   레긴레이프·탄지로의 "디버프 1개당 각 공격마다 공격력의 N%만큼 추가 피해"도 같은 방식(원문 그대로, 실측 없음).
+            double perDebuffRatio = 0;
+            if (input.PerDebuffBonusPercent > 0 && input.PerDebuffBonusMaxStacks > 0 && input.TargetDebuffCount > 0)
+            {
+                perDebuffRatio = input.PerDebuffBonusPercent * Math.Min(input.TargetDebuffCount, input.PerDebuffBonusMaxStacks);
+                effRatio += perDebuffRatio;
+            }
             // (방어비례는 CalcBaseDamage에서 별도 계산 — 그쪽 스코프에서 초월 오버라이드 적용)
 
             // ===== 디버깅 로그 =====
@@ -205,7 +215,10 @@ namespace GameDamageCalculator.Services
 
             // 2. 스킬 배율
             result.SkillRatio = effRatio / 100.0;
-            result.DebugLog.AppendLine($"[3] 스킬배율: {effRatio}% = {result.SkillRatio:F4}x");
+            result.DebugLog.AppendLine($"[3] 스킬배율: {effRatio}% = {result.SkillRatio:F4}x"
+                + (perDebuffRatio > 0
+                    ? $" (디버프당 {input.PerDebuffBonusPercent}% × {Math.Min(input.TargetDebuffCount, input.PerDebuffBonusMaxStacks)}개 = +{perDebuffRatio}% 포함)"
+                    : ""));
 
             // 3. 방어 관통
             double inputArmorPen = input.ArmorPen;
@@ -406,14 +419,7 @@ namespace GameDamageCalculator.Services
                 conditionalDmgBonus = skillTranscend.ConditionalDmgBonus;
             }
 
-            // 적 디버프당 동적 피증 (PerEnemyDebuffDmgBonus)
-            double perDebuffBonus = 0;
-            if (input.PerDebuffBonusPercent > 0 && input.PerDebuffBonusMaxStacks > 0 && input.TargetDebuffCount > 0)
-            {
-                int effectiveCount = Math.Min(input.TargetDebuffCount, input.PerDebuffBonusMaxStacks);
-                perDebuffBonus = input.PerDebuffBonusPercent * effectiveCount;
-                conditionalDmgBonus += perDebuffBonus;
-            }
+            // (적 디버프당 보너스 PerEnemyDebuffDmgBonus는 피증 합이 아니라 스킬 배율에 더한다 — Calculate의 effRatio 참고)
 
             // 인기 피증
             double targetTypeDmg = 0;
@@ -438,10 +444,7 @@ namespace GameDamageCalculator.Services
 
             debugLog.AppendLine($"    기본피증: {input.DmgDealt}%");
             debugLog.AppendLine($"    타입피증: {input.DmgDealtType}%");
-            debugLog.AppendLine($"    조건부: {conditionalDmgBonus}%"
-                + (perDebuffBonus > 0
-                    ? $" (디버프당 {input.PerDebuffBonusPercent}% × {Math.Min(input.TargetDebuffCount, input.PerDebuffBonusMaxStacks)}개 = {perDebuffBonus}% 포함)"
-                    : ""));
+            debugLog.AppendLine($"    조건부: {conditionalDmgBonus}%");
             debugLog.AppendLine($"    보스피증: {bossDmg}%");
             debugLog.AppendLine($"    {targetCount}인기피증: {targetTypeDmg}%");
             debugLog.AppendLine($"    피감합계: {reductionTotal}% (보스{input.BossDmgReduction}% + 인기{input.BossTargetReduction}%)");

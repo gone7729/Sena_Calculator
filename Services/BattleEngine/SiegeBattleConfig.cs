@@ -99,6 +99,9 @@ namespace GameDamageCalculator.Services.BattleEngine
         public bool DebuffOverwriteOnlyIfLower { get; set; } = true;
         // 다른 출처가 같은 값으로 걸 때도 덮어쓰는가. 기본 false("낮을 때만") — 진단 스위치.
         public bool DebuffEqualValueRefreshes { get; set; }
+        /// <summary>[표본 모드 전용] 단일 타격의 대상도 실제로 추첨한다(약점 발동 → 최저 HP 적, 미발동 → 무작위 1명).
+        ///   끄면 표본 판에서도 대상은 기댓값으로 나눠 넣는다(이전 동작). 기댓값 판(CritSampleSeed 없음)에는 영향 없음.</summary>
+        public bool SampleSingleTarget { get; set; } = true;
 
         // [표본 모드] 값이 있으면 아군→적 치명·약점을 기댓값 대신 이 시드로 추첨한다(타격마다) — 한 판의 실제 점수.
         //   여러 시드로 돌려 점수 분포(하루 5판 중 최고점의 기대치 등)를 구한다. null이면 기존 기댓값 계산.

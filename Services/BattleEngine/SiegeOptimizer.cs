@@ -252,6 +252,7 @@ namespace GameDamageCalculator.Services.BattleEngine
         // 턴제 디버프 덮어쓰기 규칙(SiegeBattleConfig 같은 이름) — 탐색 내 모든 시뮬에 전달.
         public bool DebuffOverwriteOnlyIfLower { get; set; } = true;
         public bool DebuffEqualValueRefreshes { get; set; }
+        public bool SampleSingleTarget { get; set; } = true;   // [표본 모드] 단일 타격 대상 추첨(SiegeBattleConfig.SampleSingleTarget)
         // 부분 불사(SiegeBattleConfig.DiagImmortalAllies) — 생존 조합 단계가 내부에서 쓴다.
         public HashSet<string> DiagImmortalAllies { get; set; }
         // [표본 모드] 치명·약점 추첨 시드(SiegeBattleConfig.CritSampleSeed) — 한 판의 실제 점수. null이면 기댓값.
@@ -2780,6 +2781,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             DiagForceCritWeak = config.DiagForceCritWeak,
             DebuffOverwriteOnlyIfLower = config.DebuffOverwriteOnlyIfLower,
             DebuffEqualValueRefreshes = config.DebuffEqualValueRefreshes,
+            SampleSingleTarget = config.SampleSingleTarget,
             DiagForceLethal = config.DiagForceLethal,
             CritSampleSeed = config.CritSampleSeed,
             AllyCooldownMargin = config.AllyCooldownMargin,

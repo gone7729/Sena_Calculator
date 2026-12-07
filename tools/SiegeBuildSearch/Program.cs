@@ -143,6 +143,7 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
     }
     // 공격력 순위 단계의 같은 수령자 생략 — `순위전체` = 생략 끔(예전처럼 전부 탐색), `순위검증` = 생략 대상도 탐색해 결과 차이를 로그에 남김
     if (args.Contains("디버프옛규칙")) cfg.DebuffOverwriteOnlyIfLower = false;   // [비교] 덮어쓰기 규칙 이전 모델(출처별 유지·큰 값만)
+    if (args.Contains("대상추첨끔")) cfg.SampleSingleTarget = false;            // 표본 판에서 단일 타격 대상을 추첨하지 않고 기댓값으로 나눔(이전 동작)
     if (args.Contains("동률갱신")) cfg.DebuffEqualValueRefreshes = true;        // 같은 값 재적용이 지속 턴을 갱신한다고 볼 때
     if (args.Contains("순위전체")) cfg.AtkRankSkipEquivalent = false;
     if (args.Contains("순위검증")) cfg.AtkRankVerifySkip = true;

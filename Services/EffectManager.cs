@@ -267,23 +267,19 @@ namespace GameDamageCalculator.Services
         /// </summary>
         public int GetActiveDebuffCount()
         {
+            // 디버프 개수 = 아이콘 개수. 같은 종류라도 상시 / 턴제 / 중첩(/펫)은 아이콘이 따로 뜬다(유저 확인 2026-12-07):
+            //   비스킷 상시 방깎 + 샤오 턴제 방깎 + 아일린 중첩 방깎 = 3개. 같은 묶음 안의 같은 종류는 1개(값은 MaxMerge).
+            //   이전에는 묶음을 합친 뒤 종류로만 세어 위 예가 1개였다(세인 디버프당 피증 과소).
             int count = 0;
-            var debuffs = GetTotalDebuffs();
-            if (debuffs.Def_Reduction > 0) count++;
-            if (debuffs.Atk_Reduction > 0) count++;
-            if (debuffs.Spd_Reduction > 0) count++;
-            if (debuffs.Dmg_Reduction > 0) count++;
-            if (debuffs.Cri_Dmg_Reduction > 0) count++;
-            if (debuffs.Heal_Reduction > 0) count++;
-            if (debuffs.Unrecover > 0) count++;
-            if (debuffs.Eff_Red > 0) count++;
-            if (debuffs.Eff_Hit_Red > 0) count++;
-            if (debuffs.Blk_Red > 0) count++;
-            if (debuffs.Dmg_Taken_Increase > 0) count++;
-            if (debuffs.Phys_Dmg_Taken_Increase > 0) count++;
-            if (debuffs.Mag_Dmg_Taken_Increase > 0) count++;
-            if (debuffs.Vulnerability > 0) count++;
-            if (debuffs.Boss_Vulnerability > 0) count++;
+            foreach (var group in new[]
+            {
+                AggregateDebuffsByCategories(EffectCategory.PassiveDebuff),
+                AggregateDebuffsByCategories(EffectCategory.ConditionalDebuff, EffectCategory.ActiveDebuff),
+                AggregateDebuffsByCategories(EffectCategory.PetDebuff),
+                AggregateDebuffsByCategories(EffectCategory.StackDebuff),
+            })
+                foreach (var prop in DebuffSet.ValueProps)
+                    if (prop.Name != nameof(DebuffSet.Cooldown_Increase) && (double)prop.GetValue(group) > 0) count++;
 
             count += _effects
                 .Where(e => e.IsStatusEffect && !e.IsExpired && e.StatusType.HasValue)
