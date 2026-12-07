@@ -142,6 +142,8 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
         if (args.Contains("nospd")) cfg.SearchSpeedLead = false;
     }
     // 공격력 순위 단계의 같은 수령자 생략 — `순위전체` = 생략 끔(예전처럼 전부 탐색), `순위검증` = 생략 대상도 탐색해 결과 차이를 로그에 남김
+    if (args.Contains("디버프옛규칙")) cfg.DebuffOverwriteOnlyIfLower = false;   // [비교] 덮어쓰기 규칙 이전 모델(출처별 유지·큰 값만)
+    if (args.Contains("동률갱신")) cfg.DebuffEqualValueRefreshes = true;        // 같은 값 재적용이 지속 턴을 갱신한다고 볼 때
     if (args.Contains("순위전체")) cfg.AtkRankSkipEquivalent = false;
     if (args.Contains("순위검증")) cfg.AtkRankVerifySkip = true;
     return cfg;
@@ -1538,7 +1540,7 @@ if (args.Contains("다섯판"))
     foreach (var h in ptT) Console.WriteLine($"    [{h.Character.Name}] {StatsOf(h)}");
     var tlog = new List<string>();
     // 약확은 기본으로 건드리지 않는다(약점은 항상 터져야 한다는 지침). `약확허용`을 붙이면 약확도 옮겨 본다.
-    new SiegeOptimizer().TuneBestOfN(cfgT, ptT, sbT.Formation, plT, tlog, triesT, sampT, lockWeak: !args.Contains("약확허용"));
+    new SiegeOptimizer().TuneBestOfN(cfgT, ptT, sbT.Formation, plT, tlog, triesT, sampT, lockWeak: !args.Contains("약확허용"), supportKillPass: !args.Contains("처치확정끔"));
     foreach (var l in tlog) Console.WriteLine("    " + l);
     var ev1 = SiegeOptimizer.EvaluateBuild(cfgT, ptT, sbT.Formation, plT);
     var big1 = SiegeOptimizer.ScoreDistribution(cfgT, ptT, sbT.Formation, plT, 2000, triesT);
@@ -1886,6 +1888,8 @@ List<string> DiffLines(SiegeSavedBuild a, SiegeSavedBuild b)
         RotationPlan = fin.Plan, AllyDeathPenalty = penalty, RecordFeasibility = true, InGameBuffTargeting = ingame,
         DiagAlliesImmortal = immortalSearch || args.Contains("불사재생"),   // 불사탐색 프로필은 리포트·턴로그도 같은 조건으로 재생
         EnemyCooldownFromCastStart = args.Contains("적쿨시작"), EnemySkill1CooldownFromCastStart = !args.Contains("적1쿨완료"),
+        DiagForceCritWeak = args.Contains("전부치명"),   // [진단] 리포트·턴로그를 치명·약점이 전부 터진 판으로 재생(인게임 치명 숫자와 대조용)
+        DebuffOverwriteOnlyIfLower = !args.Contains("디버프옛규칙"), DebuffEqualValueRefreshes = args.Contains("동률갱신"),
     };
     var rep = new SiegeBattleSimulator(777).Simulate(RepCfg());
     var bcfg = new BattleConfig { AllyParty = fin.Party, AllyPet = pet, PetStar = 6, PetEnhance = 3, PetOptionAtkRate = PETPOT, FormationName = best.Formation };

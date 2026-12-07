@@ -16960,7 +16960,8 @@ namespace GameDamageCalculator.Database
                         },
                         TranscendBonuses = new Dictionary<int, SkillTranscend>
                         {
-                            { 2, new SkillTranscend { Debuff = new TimedDebuff { Def_Reduction = 39 }, Effect = "2초월: 단일 적군 방어력 감소[100%][5턴](39%)" }}
+                            // 지속 5턴 — 이전엔 턴 수가 빠져 공성 시뮬이 무기한(99턴)으로 걸었다(2026-12-06 유저 예시로 발견).
+                            { 2, new SkillTranscend { Debuff = new TimedDebuff { Def_Reduction = 39 }, DebuffDuration = 5, Effect = "2초월: 단일 적군 방어력 감소[100%][5턴](39%)" }}
                         }
                     },
                     new Skill

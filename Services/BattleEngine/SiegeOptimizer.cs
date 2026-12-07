@@ -249,6 +249,9 @@ namespace GameDamageCalculator.Services.BattleEngine
         public bool DiagAlliesImmortal { get; set; }
         // [진단] 아군 치명·약점 항상 발동(SiegeBattleConfig.DiagForceCritWeak) — 운 상한 확인용.
         public bool DiagForceCritWeak { get; set; }
+        // 턴제 디버프 덮어쓰기 규칙(SiegeBattleConfig 같은 이름) — 탐색 내 모든 시뮬에 전달.
+        public bool DebuffOverwriteOnlyIfLower { get; set; } = true;
+        public bool DebuffEqualValueRefreshes { get; set; }
         // 부분 불사(SiegeBattleConfig.DiagImmortalAllies) — 생존 조합 단계가 내부에서 쓴다.
         public HashSet<string> DiagImmortalAllies { get; set; }
         // [표본 모드] 치명·약점 추첨 시드(SiegeBattleConfig.CritSampleSeed) — 한 판의 실제 점수. null이면 기댓값.
@@ -2106,7 +2109,7 @@ namespace GameDamageCalculator.Services.BattleEngine
         /// </summary>
         public (ScoreDist Before, ScoreDist After) TuneBestOfN(SiegeOptimizerConfig config, List<BattleCharacter> party, string formation,
             List<RotationDecision> plan, List<string> log, int tries = 5, int samples = 300, int maxRounds = 16, double minShare = 0.05,
-            ICollection<string> onlyHeroes = null, bool lockWeak = true)
+            ICollection<string> onlyHeroes = null, bool lockWeak = true, bool supportKillPass = true)
         {
             // lockWeak(기본): 약확은 옮기지 않는다 — 유저 지침 "약점공격은 무조건 터져야". 풀면 5판 기대는 조금 오르지만(토요일 +8만)
             //   주력기 약점이 96%로 내려가고, 버프 타이밍이 어긋나면 손실이 커진다.
@@ -2123,6 +2126,48 @@ namespace GameDamageCalculator.Services.BattleEngine
             var clock = System.Diagnostics.Stopwatch.StartNew();
             log?.Add($"[{tries}판 기대] 시작: 평균 {before.Mean:N0} · {tries}판 중 최고 기대 {before.BestOfN:N0} (표본 {samples}판, 대상 {string.Join("·", dealers.Select(d => d.Character.Name))})");
             string[] partName = { "무기1", "무기2", "방어구1", "방어구2" };
+            // 처치 확정 손질(supportKillPass) — 딜 비중이 minShare 미만인 영웅(지원)이 몹 라운드 처치·디버프 같은 "터져야 하는 한 방"을
+            //   맡은 경우. 기댓값 시뮬은 "평균 피해 ≥ 몹 생명력"을 확정 처치로 보므로 탐색이 그 영웅의 치확·약확을 챙기지 않는다
+            //   (2026-12-07 일요일: 비스킷 리프 어택 치확 77%·약확 50% → 2라운드 0턴 전환이 72%만 재현, 실패 판은 -500만).
+            //   지원 영웅은 치피·공격력%를 덜어도 고점이 거의 안 내려가므로, 치피·공격력% → 치확·약확 이동 중 "표본 평균"이 가장 많이
+            //   오르는 것을 채택한다(N판 기대가 내려가지 않는 범위). 딜러 손질보다 먼저 돌려 딜러가 안정된 전개 위에서 손질되게 한다.
+            if (supportKillPass)
+            {
+                var supports = party.Where(b => b.Equipment != null && !dealers.Contains(b)
+                    && (onlyHeroes == null || onlyHeroes.Contains(b.Character.Name))).ToList();
+                var upPairs = new[] { "치명타피해%", "공격력%" }.SelectMany(w => new[] { (From: w, To: "치명타확률%"), (From: w, To: "약점공격확률%") }).ToList();
+                for (int round = 1; round <= maxRounds && supports.Count > 0; round++)
+                {
+                    ScoreDist bestD = null; Models.SubStatSlot bestA = null, bestB = null; string bestDesc = null;
+                    int tried = 0;
+                    foreach (var h in supports)
+                    {
+                        var eqs = h.Equipment.GetEquipments().ToList();
+                        for (int ei = 0; ei < eqs.Count; ei++)
+                            foreach (var (f, t) in upPairs)
+                            {
+                                var a = eqs[ei].SubSlots.FirstOrDefault(x => x.StatName == f && x.Tier > 1);
+                                var b = eqs[ei].SubSlots.FirstOrDefault(x => x.StatName == t && x.Tier < 6);
+                                if (a == null || b == null) continue;
+                                a.Tier--; b.Tier++;
+                                var d = ScoreDistribution(config, party, formation, plan, samples, tries);
+                                a.Tier++; b.Tier--;
+                                tried++;
+                                if (d.BestOfN < cur.BestOfN * 0.9997) continue;
+                                if (bestD == null || d.Mean > bestD.Mean)
+                                { bestD = d; bestA = a; bestB = b; bestDesc = $"{h.Character.Name} {(ei < partName.Length ? partName[ei] : $"부위{ei + 1}")} {f} → {t}"; }
+                            }
+                    }
+                    if (bestD == null || bestD.Mean <= cur.Mean * 1.001)
+                    {
+                        log?.Add($"[처치 확정] {round}회차: 후보 {tried}개 — 평균이 더 오르는 이동 없음 ({clock.Elapsed.TotalMinutes:F1}분)");
+                        break;
+                    }
+                    bestA.Tier--; bestB.Tier++;
+                    log?.Add($"[처치 확정] {round}회차 채택: {bestDesc} 1티어 — 평균 {cur.Mean:N0} → {bestD.Mean:N0} (하위10% {cur.P10:N0} → {bestD.P10:N0}, {tries}판 기대 {cur.BestOfN:N0} → {bestD.BestOfN:N0}) · 후보 {tried}개 ({clock.Elapsed.TotalMinutes:F1}분)");
+                    cur = bestD;
+                }
+            }
             for (int round = 1; round <= maxRounds; round++)
             {
                 ScoreDist bestD = null; Models.SubStatSlot bestA = null, bestB = null; string bestDesc = null;
@@ -2733,6 +2778,8 @@ namespace GameDamageCalculator.Services.BattleEngine
             DiagAlliesImmortal = config.DiagAlliesImmortal,
             DiagImmortalAllies = config.DiagImmortalAllies,
             DiagForceCritWeak = config.DiagForceCritWeak,
+            DebuffOverwriteOnlyIfLower = config.DebuffOverwriteOnlyIfLower,
+            DebuffEqualValueRefreshes = config.DebuffEqualValueRefreshes,
             DiagForceLethal = config.DiagForceLethal,
             CritSampleSeed = config.CritSampleSeed,
             AllyCooldownMargin = config.AllyCooldownMargin,

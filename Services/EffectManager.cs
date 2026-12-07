@@ -43,6 +43,40 @@ namespace GameDamageCalculator.Services
             _effects.RemoveAll(e => e.SourceName == sourceName);
         }
 
+        /// <summary>
+        /// 턴제 디버프 덮어쓰기 규칙(유저 확인 2026-12-06): 같은 종류의 디버프가 이미 걸려 있으면
+        ///   **이미 적용된 값이 새 값보다 낮을 때만** 새 디버프가 덮어쓴다. 기존 값이 같거나 높으면 새 디버프의 그 종류는 들어가지 않는다
+        ///   (지속 턴도 갱신되지 않음). 덮어쓰면 기존 것의 그 종류는 사라진다(나중에 되살아나지 않음).
+        /// 종류 = DebuffSet 수치 필드 단위. 대상 = sourcePrefix로 시작하는 턴제(비상시) 효과만(스킬 디버프 — 값이 효과마다 복제돼 있어 고쳐 써도 안전).
+        /// incoming에서 들어가지 못한 종류는 0으로 지운다. 반환 = 들어갈 종류가 하나라도 남았는가.
+        /// 같은 디버프(같은 시전자·같은 스킬 = 같은 sourceId)를 다시 걸면 갱신된다 — 기존 것을 지우고 새로 건다(유저 확인 2026-12-06).
+        ///   예) 샤오 정기흡공 방깎39[5턴, 1인]가 2턴 남은 적에게 파이 3인기 방깎 20몇%를 쓰면 그 적은 샤오 것이 남고 파이 것은 안 들어간다.
+        ///       방깎이 없던 나머지 두 적에게는 파이 것이 들어간다(적마다 따로 판정).
+        /// equalRefreshes=true면 다른 출처의 같은 값도 덮어쓴다 — 기본 false("낮을 때만").
+        /// </summary>
+        public bool ResolveTimedDebuffOverwrite(DebuffSet incoming, string sourcePrefix, string sourceId, bool equalRefreshes)
+        {
+            _effects.RemoveAll(e => e.SourceName == sourceId);   // 같은 디버프 재적용 = 갱신
+            var existing = _effects.Where(e => e.DebuffValues != null && !e.IsExpired && !e.IsPermanent
+                && e.SourceName != null && e.SourceName.StartsWith(sourcePrefix)).ToList();
+            bool any = false;
+            foreach (var p in DebuffSet.ValueProps)
+            {
+                double nv = (double)p.GetValue(incoming);
+                if (nv <= 0) continue;
+                double ex = 0;
+                foreach (var e in existing) ex = Math.Max(ex, (double)p.GetValue(e.DebuffValues));
+                bool overwrite = ex <= 0 || ex < nv || (equalRefreshes && ex == nv);
+                if (!overwrite) { p.SetValue(incoming, 0.0); continue; }
+                foreach (var e in existing)
+                    if ((double)p.GetValue(e.DebuffValues) > 0) p.SetValue(e.DebuffValues, 0.0);
+                any = true;
+            }
+            foreach (var e in existing)
+                if (DebuffSet.ValueProps.All(p => (double)p.GetValue(e.DebuffValues) <= 0)) _effects.Remove(e);
+            return any;
+        }
+
         /// <summary>디버프(스탯 감소 또는 CC 상태이상)를 최대 count개 제거(아군 디버프 해제용). 제거 수 반환.</summary>
         public int RemoveDebuffs(int count)
         {

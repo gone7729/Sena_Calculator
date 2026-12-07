@@ -136,11 +136,14 @@ namespace GameDamageCalculator.Services.BattleEngine
         #region 초기화
 
         private Random _critRng;   // [표본 모드] 치명·약점 추첨용(타게팅 난수 _rng와 분리 — 기댓값 판과 같은 타게팅을 유지)
+        private bool _debuffOverwriteOnlyIfLower = true, _debuffEqualValueRefreshes;   // 턴제 디버프 덮어쓰기 규칙(AddEnemyDebuff)
 
         private SiegeBattleState Initialize(SiegeBattleConfig config)
         {
             _atkForBuffExtend.Clear();
             _atkCounts.Clear();
+            _debuffOverwriteOnlyIfLower = config.DebuffOverwriteOnlyIfLower;
+            _debuffEqualValueRefreshes = config.DebuffEqualValueRefreshes;
             _critRng = config.CritSampleSeed.HasValue ? new Random(config.CritSampleSeed.Value) : null;
             var state = new SiegeBattleState
             {
@@ -850,7 +853,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 if (!cands.Contains(primary)) cands.Add(primary);
                 int n = cands.Count;
                 double pw = basicTargetCount <= 1 ? WeakProb(attacker, normal) : 1.0;
-                if (n <= 1) pw = 1.0;
+                if (n <= 1 || state.CurrentRound < 3) pw = 1.0;   // R1/R2는 단일 평타가 primary 한 마리만 맞는다(ApplySingleTargetHit과 같게)
                 // 협공 추가 대상(무작위 N−1)에 뽑힐 확률
                 int tcCoop = Math.Max(1, coop.TargetCount);
                 double q = n > 1 ? Math.Min(1.0, (tcCoop - 1) / (double)(n - 1)) : 0;
@@ -1113,7 +1116,10 @@ namespace GameDamageCalculator.Services.BattleEngine
             var cands = SingleTargetCandidates(state);
             if (!cands.Contains(primary)) cands.Add(primary);
             double pw = WeakProb(ally, skill);
-            if (cands.Count <= 1 || pw >= 1.0)
+            // R1/R2(몹 라운드)는 분산하지 않는다 — 단일 타격은 실제로 한 마리만 맞는다. 기댓값으로 나누면 나눈 몫만으로도
+            //   몹 생명력(8천~1만)을 넘어 1인기 한 번에 세 마리가 다 죽는다(일요일 세인 귀신 베기가 T0에 R1을 넘기던 버그, 유저 지적 2026-12-06).
+            //   어느 몹이 맞든 죽는 수는 한 마리라 primary(최저 HP)에 전부 넣는다. R3(보스+친위대)는 기존 기댓값 분산 유지.
+            if (cands.Count <= 1 || pw >= 1.0 || state.CurrentRound < 3)
             {
                 ApplyDamage(state, ally, primary, CalcDamageToEnemy(ally, primary, skill, state), skill.Name, isSkill, pen, hitCount: HitCountOf(ally, skill));
                 return;
@@ -2871,12 +2877,16 @@ namespace GameDamageCalculator.Services.BattleEngine
                 if (string.IsNullOrEmpty(s)) return;
                 var targets = target == EffectTarget.AllEnemies ? state.Enemies : hitEnemies;
                 int d = dur > 0 ? dur : 99;
+                var blocked = new List<string>();
                 foreach (var en in targets)
-                    AddEnemyDebuff(en, dd, d, $"siege_skdebuff:{actor}:{skill.Name}:{en.Position}");
+                    if (!AddEnemyDebuff(en, dd, d, $"siege_skdebuff:{actor}:{skill.Name}:{en.Position}")) blocked.Add(en.Source.Name);
                 _curCastDebuffTargets.AddRange(targets.Select(en => en.Source.Name));   // 스킬 순서 [디버프 대상] 표기용
-                if (targets.Count > 0)
+                if (targets.Count > blocked.Count)
                     Log(state, actor, true, ActionType.DebuffApplied, skill.Name, 0,
                         $"디버프 [{string.Join(",", targets.Select(en => en.Source.Name))}]: {s} [{d}턴]");
+                if (blocked.Count > 0)
+                    Log(state, actor, true, ActionType.DebuffApplied, skill.Name, 0,
+                        $"디버프 미적용 [{string.Join(",", blocked)}]: {s} — 같은 종류가 이미 같거나 더 높게 걸려 있음");
             }
 
             // 중첩형 디버프 (아일린 "각 공격마다 방어력 감소 8% 1중첩[최대 4중첩]").
@@ -3087,7 +3097,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             //     GetEffectiveEffects가 같은 (Target,Type)의 base 효과와 병합해 지속시간이 달라지므로 별도 유지.
             if (tr != null)
             {
-                if (!preDamage && tr.Debuff != null) ApplyDebuff(tr.Debuff, 0, EffectTarget.Enemy);
+                if (!preDamage && tr.Debuff != null) ApplyDebuff(tr.Debuff, tr.DebuffDuration, EffectTarget.Enemy);
                 if (!preDamage && tr.PartyBuff != null) ApplyBuff(EffectTarget.Party, null, 0, tr.PartyBuff, 0);
             }
         }
@@ -3513,10 +3523,19 @@ namespace GameDamageCalculator.Services.BattleEngine
         /// category로 상시(PassiveDebuff)/턴제(ActiveDebuff)/펫(PetDebuff)을 구분 — GetTotalDebuffs가 카테고리 내 MaxMerge,
         /// 카테고리 간 Add. 같은 종류·같은 타입은 최댓값만(풍연 방깎24[턴제]+레이첼 방깎36[턴제]=36), 타입 다르면 합산
         /// (비스킷 방깎24[상시]+레이첼 방깎36[턴제]=60, 타카 취약[상시]+레이첼 취약[턴제]=합산).</summary>
-        private void AddEnemyDebuff(SiegeEnemyState enemy, DebuffSet d, int dur, string id,
+        private bool AddEnemyDebuff(SiegeEnemyState enemy, DebuffSet d, int dur, string id,
             EffectCategory category = EffectCategory.ActiveDebuff)
         {
-            enemy.Effects.RemoveBySource(id);
+            // 턴제 스킬 디버프: 같은 종류가 이미 걸려 있으면 기존 값이 더 낮을 때만 덮어쓴다(유저 확인 2026-12-06).
+            //   이전 모델은 디버프를 출처별로 따로 들고 큰 값만 썼다(MaxMerge) — 약한 디버프가 강한 것 뒤에 숨어 있다가
+            //   강한 것이 끝나면 되살아났다. 실제로는 기존이 같거나 높으면 새 것은 아예 안 들어가고, 덮어쓰면 기존 것은 사라진다.
+            //   같은 디버프(같은 시전자·같은 스킬) 재적용은 갱신.
+            if (_debuffOverwriteOnlyIfLower && category == EffectCategory.ActiveDebuff && dur < 99 && id.StartsWith("siege_skdebuff:"))
+            {
+                d = d.Clone();
+                if (!enemy.Effects.ResolveTimedDebuffOverwrite(d, "siege_skdebuff:", id, _debuffEqualValueRefreshes)) return false;
+            }
+            else enemy.Effects.RemoveBySource(id);
             enemy.Effects.AddEffect(new BattleEffect
             {
                 Id = id,
@@ -3528,6 +3547,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 RemainingTurns = dur,
                 DebuffValues = d.Clone(),
             });
+            return true;
         }
 
         #endregion

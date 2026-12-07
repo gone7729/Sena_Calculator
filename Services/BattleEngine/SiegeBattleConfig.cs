@@ -93,6 +93,13 @@ namespace GameDamageCalculator.Services.BattleEngine
         // [진단] true면 아군→적 치명·약점을 기댓값 대신 "항상 발동"으로 계산(실측 최고점 대조용 상한). 점수 비교 전용.
         public bool DiagForceCritWeak { get; set; }
 
+        // 턴제 스킬 디버프 덮어쓰기 규칙(유저 확인 2026-12-06): 같은 종류가 이미 걸려 있으면 기존 값이 새 값보다 낮을 때만 덮어쓴다.
+        //   같은 디버프(같은 시전자·같은 스킬)를 다시 걸면 갱신. 다른 캐릭터의 더 약한 디버프는 그 적에게 안 들어가고, 없던 적에게만 들어간다.
+        //   false = 예전 모델(출처별로 따로 유지, 큰 값만 사용) — 비교용.
+        public bool DebuffOverwriteOnlyIfLower { get; set; } = true;
+        // 다른 출처가 같은 값으로 걸 때도 덮어쓰는가. 기본 false("낮을 때만") — 진단 스위치.
+        public bool DebuffEqualValueRefreshes { get; set; }
+
         // [표본 모드] 값이 있으면 아군→적 치명·약점을 기댓값 대신 이 시드로 추첨한다(타격마다) — 한 판의 실제 점수.
         //   여러 시드로 돌려 점수 분포(하루 5판 중 최고점의 기대치 등)를 구한다. null이면 기존 기댓값 계산.
         public int? CritSampleSeed { get; set; }

@@ -98,6 +98,7 @@ namespace GameDamageCalculator.Models
         // 초월 Bonus는 필드별 override (겹치는 필드는 초월값으로 덮어씀, 안 겹치면 유지). 높은 초월이 이김.
         result.Bonus.Override(kvp.Value.Bonus);
         result.Debuff.Add(kvp.Value.Debuff);
+        if (kvp.Value.DebuffDuration > 0) result.DebuffDuration = kvp.Value.DebuffDuration;
         
         if (kvp.Value.TargetCountOverride.HasValue)
             result.TargetCountOverride = kvp.Value.TargetCountOverride;
@@ -483,6 +484,7 @@ namespace GameDamageCalculator.Models
         // 턴제 버프/디버프
         public TimedBuff PartyBuff { get; set; } = new TimedBuff();
         public TimedDebuff Debuff { get; set; } = new TimedDebuff();
+        public int DebuffDuration { get; set; }         // Debuff의 지속 턴 (0 = 미지정 → 공성 시뮬은 무기한으로 취급)
         public int? TargetCountOverride { get; set; }
         public int? AtkCountOverride { get; set; }      // 초월 시 공격 횟수 변경
         // 초월 시 배율 변경 (선언값 = 최종값). 예: 에반 연속공격 2초월 "물리 170% / 방어 200%"

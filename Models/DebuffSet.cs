@@ -38,6 +38,11 @@ namespace GameDamageCalculator.Models
         public double Eff_Red { get; set; }             // 효과 저항 감소%
         public double Eff_Hit_Red { get; set; }         // 효과 적용률(적중) 감소%
 
+        /// <summary>디버프 종류(수치 필드) 목록 — 종류별 덮어쓰기 판정(EffectManager.ResolveTimedDebuffOverwrite)용.</summary>
+        public static readonly System.Reflection.PropertyInfo[] ValueProps =
+            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(typeof(DebuffSet).GetProperties(),
+                p => p.PropertyType == typeof(double) && p.CanRead && p.CanWrite && p.DeclaringType == typeof(DebuffSet)));
+
         /// <summary>
         /// 다른 DebuffSet을 현재 세트에 더함
         /// </summary>
