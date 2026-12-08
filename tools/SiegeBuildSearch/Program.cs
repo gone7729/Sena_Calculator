@@ -25,6 +25,10 @@ using GameDamageCalculator.Services.BattleEngine;
 //   팀 순서 = 첫 탐색의 출발 순서(같은 속공이면 앞에서부터 행동). 저장 키는 팀 구성(순서 무관)이다.
 //   출발=N: 출발 순서 N개(입력 순서 → 뒤집은 순서 → 한 칸씩 돌린 순서)로 탐색. 고점=점수를 주면 기본 3, 아니면 1.
 //           같은 엔진에서 이미 탐색한 출발 순서는 건너뛴다(`다시`로 강제).
+//   수령 자급(고점 경로, 공격력 순위 단계의 일부): 「공격력이 가장 높은 아군」 버프 수령자를 바꿔 볼 때 수령 여부가 바뀌는 영웅의 부옵
+//           (치확·약확·치피·공격력%)을 다시 맞춘 뒤에 비교한다. `수령자급끔`으로 끔, `자급최대=N`(다시 맞춰 볼 수령 순서 수, 기본 4).
+//           `수령자급` = 저장된 빌드에 이 단계만 다시 돌려 `_자급` 프로필에 저장.
+//   표본 판정(일요일 기본): 빌드를 기댓값 판이 아니라 추첨 판 평균으로 고른다. `표본판정[=N]`로 다른 요일에도 켬, `표본판정끔`.
 // ============================================================================
 Console.OutputEncoding = Encoding.UTF8;
 string day = args.FirstOrDefault(a => EnemyDb.SiegeStages.ContainsKey(a));
@@ -63,6 +67,15 @@ bool noAwkSkill = args.Contains("각성기끔"); // 각성 게이지 미모델 �
 bool immortalSearch = args.Contains("불사탐색");
 // 프로필=이름: 저장 프로필에 꼬리표를 붙여 따로 저장 — 실험용 빌드(예: 불사 빌드를 복사해 필멸 조건으로 손보기)가 정식 저장 빌드를 덮지 않게.
 string profTag = args.FirstOrDefault(a => a.StartsWith("프로필="))?.Substring(4);
+// 수령=세인>파이: [실험] 「공격력이 가장 높은 아군」 버프(비스킷 장비 강화 등) 수령 순위를 이름으로 고정한 채 탐색·재생한다.
+//   "누가 받는 전제로 장비까지 다시 짜면 더 센가"를 재는 용도 — 반드시 `프로필=`과 함께 써서 정식 저장 빌드와 섞이지 않게 한다.
+string recvFix = args.FirstOrDefault(a => a.StartsWith("수령="))?.Substring(3);
+if (recvFix != null)
+{
+    if (profTag == null && !args.Contains("불러오기") && !args.Any(a => a.StartsWith("수령비교=") || a.StartsWith("부옵이동=") || a.StartsWith("표본로그=")))
+    { Console.WriteLine("수령= 은 프로필=이름 과 함께 써야 합니다(정식 저장 빌드 보호)."); return; }
+    SiegeBattleSimulator.DiagForcedBuffOrderNames = recvFix.Split('>', StringSplitOptions.RemoveEmptyEntries).ToList();
+}
 if (noAwkSkill)
     foreach (var c in CharacterDb.Characters) c.Skills?.RemoveAll(s => s.SkillType == SkillType.Awaken || s.IsTransformOnly);   // 변신 전용 스킬(델론즈)도 게이지가 차야 쓰므로 함께 뺀다
 if (noExtend)
@@ -87,6 +100,17 @@ int starts = int.TryParse(Val("출발="), out var sn) && sn > 0 ? sn : (route ==
 double penalty = double.TryParse(Val("페널티"), out var pv) ? pv : 0;
 int caSeeds = int.TryParse(Val("반격시드"), out var cs) && cs > 0 ? cs : day == "금요일" ? 10 : day == "일요일" ? 4 : 1;
 int evalSeeds = int.TryParse(Val("평가시드"), out var es) && es > 0 ? es : day == "일요일" ? 16 : 1;
+// 표본평가 — 평가 시드 각각을 추첨 판(치명·약점·단일 타격 대상을 실제로 추첨)으로 돌려 그 평균을 탐색 점수로 쓴다(SiegeOptimizerConfig.EvalSampled).
+//   일요일 기본 켬(유저 승인 2026-12-08): 기댓값 판으로 고른 일요일 빌드는 추첨 판에서 무너진다(기댓값 13.51M → 추첨 평균 6.19M).
+//   켜면 총점의 뜻이 "기댓값 판"이 아니라 "추첨 판 평균(평가 시드 수만큼)"이 된다 — 이전에 저장된 일요일 빌드의 저장 점수(기댓값)와는 뜻이 다르고,
+//   저장 빌드 갱신은 어차피 추첨 평균(200판)으로 비교한다. `표본평가끔` = 예전 기댓값 평가. 다른 요일에 `표본평가`로 켤 때는 `프로필=이름` 필수.
+bool evalSampled = !args.Contains("표본평가끔") && (args.Contains("표본평가") || day == "일요일");
+if (evalSampled && day != "일요일" && profTag == null) { Console.WriteLine("표본평가 는 (일요일이 아니면) 프로필=이름 과 함께 써야 합니다(기댓값 기준 저장 빌드 보호)."); return; }
+// 표본 판정 — 빌드를 기댓값 판이 아니라 "실제로 추첨한 판의 평균"으로 고른다(공격력 순위·수령 자급 단계의 채택 + 저장 빌드 갱신).
+//   일요일 기본 켬: 기댓값 판은 약점이 안 터진 타격이 친위대로 흩어지는 것을 이득으로 계산해 약확을 버프에 기댄 빌드를 높게 친다.
+//   `표본판정=64`(단계 안 표본 수, 다른 요일에 켤 때) · `표본판정끔`. 저장 빌드 비교는 JUDGE_FINAL판.
+int judgeN = args.Contains("표본판정끔") ? 0 : int.TryParse(Val("표본판정="), out var jn0) && jn0 > 0 ? jn0 : (args.Contains("표본판정") || day == "일요일") ? 64 : 0;
+const int JUDGE_FINAL = 200;
 
 var stage = EnemyDb.SiegeStages[day];
 var pet = PetDb.GetByName(petName);
@@ -117,7 +141,7 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
         AutoEquip = true, SearchExclusiveWeapon = !quick && !lowSpec, EnableSurvivalRings = !quick && !lowSpec,
         FloorFirstGear = true, AllyDeathPenalty = penalty, OptimizeRotation = true, InGameBuffTargeting = ingame,
         ForcedFormation = formationArg, ForcedBackRow = backArg,
-        CounterattackSearchSeeds = caSeeds, EvalSeeds = evalSeeds,
+        CounterattackSearchSeeds = caSeeds, EvalSeeds = evalSeeds, EvalSampled = evalSampled,
         SeedRotations = seeds != null && seeds.Count > 0 ? seeds : null,
         DiagAlliesImmortal = immortalSearch,
         EnemyCooldownFromCastStart = args.Contains("적쿨시작"),   // [진단] 적 스킬 쿨을 시전 시작부터 카운트
@@ -147,6 +171,9 @@ SiegeOptimizerConfig MakeCfg(List<BattleCharacter> team, List<List<RotationDecis
     if (args.Contains("동률갱신")) cfg.DebuffEqualValueRefreshes = true;        // 같은 값 재적용이 지속 턴을 갱신한다고 볼 때
     if (args.Contains("순위전체")) cfg.AtkRankSkipEquivalent = false;
     if (args.Contains("순위검증")) cfg.AtkRankVerifySkip = true;
+    if (args.Contains("수령자급끔")) cfg.AtkRankRefitGear = false;             // 수령자를 바꿀 때 부옵을 다시 맞추는 단계 끔(이전 동작: 장비 고정 비교만)
+    if (int.TryParse(Val("자급최대="), out var rfm) && rfm > 0) cfg.AtkRankRefitMax = rfm;   // 부옵을 다시 맞춰 볼 수령 순서 수(기본 4)
+    cfg.JudgeSamples = judgeN;
     return cfg;
 }
 
@@ -843,6 +870,62 @@ if (lethalArg != null)
     return;
 }
 
+// ── 수령비교=세인>샤오/세인>파이/…: 저장된 빌드에서 「공격력이 가장 높은 아군」 버프 수령 순위만 강제해 비교 (저장 안 함) ──
+//   ① 같은 스킬 순서 재생 ② `재탐색`을 붙이면 같은 장비로 스킬 순서만 다시 탐색(수령자에 맞는 순서에서의 값).
+//   장비로 그 순위를 실제로 만들 수 있는지는 보지 않는다 — "누가 받는 게 더 센가"만 잰다.
+string recvArg = Val("수령비교=");
+if (recvArg != null)
+{
+    var sbV = SiegeBuildStore.Load(PathFor(route));
+    if (sbV == null) { Console.WriteLine("저장된 빌드 없음"); return; }
+    void ShowV(string title, SiegeBattleResult r, double baseScore)
+    {
+        Console.WriteLine($"▷ {title}: {r.TotalScore:N0} ({r.TotalScore - baseScore:+#,0;-#,0}) · 사망 {r.Deaths?.Count ?? 0}");
+        Console.WriteLine("    기여: " + string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}")));
+        Console.WriteLine("    시전: " + string.Join(" | ", r.TurnLogs.Where(l => l.IsAlly && l.SkillName == "쿨").Select(l => $"T{l.Turn} {l.ActorName} {(l.Description ?? "").Split(" 시전")[0]}")));
+    }
+    SiegeOptimizerConfig CfgV(List<BattleCharacter> pt, string order, List<RotationDecision> seed)
+    {
+        var c = MakeCfg(pt, seed != null ? new List<List<RotationDecision>> { seed } : null);
+        if (order != null) c.HighestAtkAllyOrder = order.Split('>').Select(n => pt.FindIndex(p => p.Character.Name == n)).ToList();
+        return c;
+    }
+    Console.WriteLine($"═══ 수령비교 {day} [{teamKey}] {profile} · {RouteName(route)} (저장 안 함)");
+    double baseV;
+    {
+        var pt = SiegeBuildStore.ToParty(sbV); var pl = SiegeBuildStore.ToPlan(sbV, pt);
+        var r0 = SiegeOptimizer.EvaluateBuild(CfgV(pt, null, null), pt, sbV.Formation, pl);
+        baseV = r0.TotalScore; ShowV("기준(강제 없음)", r0, baseV);
+    }
+    foreach (string order in recvArg.Split('/', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var pt = SiegeBuildStore.ToParty(sbV); var pl = SiegeBuildStore.ToPlan(sbV, pt);
+        ShowV($"수령 {order} · 같은 순서", SiegeOptimizer.EvaluateBuild(CfgV(pt, order, null), pt, sbV.Formation, pl), baseV);
+        if (args.Contains("재탐색"))
+        {
+            var c = CfgV(pt, order, pl);
+            c.AutoEquip = false; c.SearchExclusiveWeapon = false; c.CoordinateAscentGear = false; c.EnableSurvivalRings = false;
+            c.SearchAggressiveSurvival = false; c.SearchEditSurvival = false; c.SearchAtkRank = false; c.SearchActionOrder = false; c.SearchSpeedLead = false;
+            c.ForcedFormation = sbV.Formation; c.ForcedBackRow = pt.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList();
+            var o = new SiegeOptimizer().Optimize(c);
+            ShowV($"수령 {order} · 순서 재탐색", o.BestResult, baseV);
+            // `저장` (+ 프로필=) — 다시 찾은 순서를 이 실험 프로필의 저장 빌드로 남긴다(표본로그 등 다른 진단에 쓰려고). 정식 프로필에는 쓰지 않는다.
+            if (args.Contains("저장") && profTag != null && o.BestRotationPlan != null)
+            {
+                var nbV = SiegeBuildStore.Capture(o.BestParty, o.BestFormation, o.BestBackRow, o.BestRotationPlan);
+                nbV.Day = day; nbV.Profile = profile; nbV.Route = RouteName(route);
+                nbV.Score = Math.Round(o.BestScore); nbV.RankScore = Math.Round(o.BestRankScore); nbV.Deaths = o.BestResult?.Deaths?.Count ?? 0;
+                nbV.InGameBuffTargeting = ingame; nbV.EngineHash = EngineHash(); nbV.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                nbV.StartOrder = sbV.StartOrder; nbV.Pet = sbV.Pet; nbV.TargetScore = sbV.TargetScore;
+                nbV.Log = new List<string> { $"[실험] 수령 {order} 강제 · 순서 재탐색" };
+                SiegeBuildStore.Save(PathFor(route), nbV);
+                Console.WriteLine($"    [저장] {PathFor(route)}");
+            }
+        }
+    }
+    return;
+}
+
 string ceilArg = args.FirstOrDefault(a => a == "상한" || a.StartsWith("상한="));
 if (ceilArg != null)
 {
@@ -1262,6 +1345,42 @@ if (args.Contains("로테강화"))
     return;
 }
 
+// ── 수령자급: 저장된 빌드에 공격력 순위 단계(수령 자급 포함)만 다시 돌린다 (SiegeOptimizer.RunAtkRank) ──
+//   「공격력이 가장 높은 아군」 버프 수령자를 바꿔 보되, 수령 여부가 바뀌는 영웅의 부옵(치확·약확·치피·공격력%)을 다시 맞춘 뒤에 비교한다.
+//   결과는 `_자급` 프로필에 따로 저장한다(저장된 빌드는 그대로). 표본 판정(일요일 기본, `표본판정=N`/`표본판정끔`)을 그대로 따른다.
+if (args.Contains("수령자급"))
+{
+    var sbQ = SiegeBuildStore.Load(PathFor(route));
+    if (sbQ == null) { Console.WriteLine($"저장된 빌드 없음 ({PathFor(route)})"); return; }
+    var ptQ = SiegeBuildStore.ToParty(sbQ); var plQ = SiegeBuildStore.ToPlan(sbQ, ptQ);
+    var cQ = MakeCfg(ptQ, null);
+    string TopQ(SiegeBattleResult r) => string.Join(" / ", r.CharacterResults.OrderByDescending(x => x.TotalDamage).Select(x => $"{x.CharacterName} {x.TotalDamage:N0}"));
+    var beforeQ = SiegeOptimizer.EvaluateBuild(cQ, ptQ, sbQ.Formation, plQ);
+    double jBefore = SiegeOptimizer.SampleMean(cQ, ptQ, sbQ.Formation, plQ, JUDGE_FINAL);
+    Console.WriteLine($"═══ 수령자급 {day} [{teamKey}] {profile} · {RouteName(route)} · 판정 {(judgeN > 0 ? $"추첨 평균({judgeN}판)" : "기댓값")}");
+    Console.WriteLine($"  출발: 기댓값 {beforeQ.TotalScore:N0} (사망 {beforeQ.Deaths?.Count ?? 0}) · 추첨 평균({JUDGE_FINAL}판) {jBefore:N0} · {TopQ(beforeQ)}");
+    var swQ = System.Diagnostics.Stopwatch.StartNew();
+    var (rQ, pQ, logQ, chQ) = new SiegeOptimizer().RunAtkRank(cQ, ptQ, sbQ.Formation, plQ);
+    foreach (var l in logQ) Console.WriteLine("    " + l);
+    if (!chQ) { Console.WriteLine($"  결과: 바뀌지 않음 — 저장 안 함 ({swQ.Elapsed.TotalMinutes:F1}분)"); return; }
+    var afterQ = SiegeOptimizer.EvaluateBuild(cQ, ptQ, sbQ.Formation, pQ);
+    double jAfter = SiegeOptimizer.SampleMean(cQ, ptQ, sbQ.Formation, pQ, JUDGE_FINAL);
+    Console.WriteLine($"  결과: 기댓값 {afterQ.TotalScore:N0} (사망 {afterQ.Deaths?.Count ?? 0}) · 추첨 평균({JUDGE_FINAL}판) {jAfter:N0} ({jAfter - jBefore:+#,0;-#,0}) · {TopQ(afterQ)} · {swQ.Elapsed.TotalMinutes:F1}분");
+    Console.WriteLine("    순서: " + string.Join(" ", pQ.Select(d => SiegeCounterfactual.CastName(d, ptQ))));
+    var nbQ = SiegeBuildStore.Capture(ptQ, sbQ.Formation, ptQ.Where(x => x.IsBackPosition).Select(x => x.Character.Name).ToList(), pQ);
+    nbQ.Day = day; nbQ.Profile = profile + "_자급"; nbQ.Route = RouteName(route);
+    nbQ.Score = Math.Round(afterQ.TotalScore); nbQ.RankScore = Math.Round(afterQ.RankScore); nbQ.Deaths = afterQ.Deaths?.Count ?? 0;
+    nbQ.SampleMean = Math.Round(jAfter); nbQ.SampleCount = JUDGE_FINAL;
+    nbQ.InGameBuffTargeting = ingame; nbQ.EngineHash = engineHash; nbQ.GitCommit = gitHead; nbQ.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+    nbQ.StartOrder = sbQ.StartOrder; nbQ.SearchMinutes = Math.Round(swQ.Elapsed.TotalMinutes, 1);
+    nbQ.Pet = sbQ.Pet ?? new SiegeSavedBuild.PetDto { Name = petName, Star = 6, Enhance = 3, PotentialAtkRate = PETPOT };
+    nbQ.TargetScore = sbQ.TargetScore; nbQ.Log = (sbQ.Log ?? new()).Concat(logQ).ToList();
+    string qpath = System.IO.Path.Combine(outDir, $"build_{day}_{profile}_자급{(route == SiegeSearchRoute.Standard ? "_정석" : "")}_{teamKey}.json");
+    SiegeBuildStore.Save(qpath, nbQ);
+    Console.WriteLine($"  [저장] {qpath}");
+    return;
+}
+
 // ── 이어가기: 저장된 빌드의 장비를 그대로 출발점으로 두고(장비 처음부터 탐색 안 함) 로테 다듬기 이후 단계만 다시 돈다 (진단) ──
 //   교차(여러 저장 빌드의 영웅별 장비를 바꿔 끼운 것)로 만든 빌드를 이어서 다듬을 때 쓴다. 저장된 순서는 씨앗.
 //   결과는 `_<이어태그>` 프로필에 따로 저장한다(기본 "이어"). 진형=/후열= 로 구조를 바꿔 줄 수 있다.
@@ -1621,6 +1740,13 @@ var seenTrials = SiegeTrialStore.Load(trialPath).Where(t => t.EngineHash == engi
     var res = SiegeOptimizer.EvaluateBuild(MakeCfg(party, null), party, b.Formation, plan);
     return (res, party, plan);
 }
+// 표본 판정 점수 — 저장된 빌드를 추첨 시드 1..JUDGE_FINAL로 한 판씩 돌린 평균. (Evaluate처럼 전용장비를 DB 영웅에 다시 꽂는다)
+double JudgeBuild(SiegeSavedBuild b)
+{
+    var party = SiegeBuildStore.ToParty(b);
+    var plan = SiegeBuildStore.ToPlan(b, party);
+    return SiegeOptimizer.SampleMean(MakeCfg(party, null), party, b.Formation, plan, JUDGE_FINAL);
+}
 
 // ── 1) 저장된 빌드 확인 (경로별 저장 파일) ──
 Slot LoadSlot(SiegeSearchRoute r)
@@ -1677,14 +1803,36 @@ void Offer(Slot slot, SiegeSavedBuild b, double total, double rank, SiegeSavedBu
 {
     slot.History.Add(run);
     if (slot.History.Count > 40) slot.History.RemoveRange(0, slot.History.Count - 40);
-    if (SiegeOptimizer.IsBetterBuild(total, rank, slot.BestTotal, slot.BestRank))
+    // 표본 판정이면 추첨 평균이 높은 쪽을 남긴다(기댓값은 낮아도 됨). 아니면 기존대로 랭크 점수 → 실제 점수.
+    bool better; string jnote = "";
+    if (judgeN > 0)
     {
-        Console.WriteLine(slot.Best == null ? $"  [저장·{slot.Name}] 새 빌드 {total:N0}" : $"  [저장·{slot.Name}] 갱신 {slot.BestTotal:N0} → {total:N0}");
+        double jNew = JudgeBuild(b);
+        b.SampleMean = Math.Round(jNew); b.SampleCount = JUDGE_FINAL;
+        if (slot.Best == null) better = true;
+        else
+        {
+            if (double.IsNaN(slot.BestJudge))
+            {
+                slot.BestJudge = JudgeBuild(slot.Best);
+                slot.Best.SampleMean = Math.Round(slot.BestJudge); slot.Best.SampleCount = JUDGE_FINAL;
+            }
+            better = jNew > slot.BestJudge;
+            jnote = $" · 추첨 평균({JUDGE_FINAL}판) {slot.BestJudge:N0} → {jNew:N0}";
+        }
+        if (better) slot.BestJudge = jNew;
+    }
+    else better = SiegeOptimizer.IsBetterBuild(total, rank, slot.BestTotal, slot.BestRank);
+    if (better)
+    {
+        Console.WriteLine((slot.Best == null ? $"  [저장·{slot.Name}] 새 빌드 {total:N0}" : $"  [저장·{slot.Name}] 갱신 {slot.BestTotal:N0} → {total:N0}") + jnote);
         slot.Best = b; slot.BestTotal = total; slot.BestRank = rank; slot.BestIsNew = true;
     }
     else
     {
-        Console.WriteLine($"  [유지·{slot.Name}] 저장된 빌드 {slot.BestTotal:N0}가 이번 결과 {total:N0} 이상 — 빌드를 바꾸지 않습니다.");
+        Console.WriteLine(judgeN > 0
+            ? $"  [유지·{slot.Name}] 저장된 빌드 {slot.BestTotal:N0}의 추첨 평균이 이번 결과 {total:N0} 이상{jnote} — 빌드를 바꾸지 않습니다."
+            : $"  [유지·{slot.Name}] 저장된 빌드 {slot.BestTotal:N0}가 이번 결과 {total:N0} 이상 — 빌드를 바꾸지 않습니다.");
         // 같은 점수로 다시 찾았는데 저장 빌드에 단계별 점수가 없으면(예전 파일) 이번 탐색의 것을 채운다
         if (Math.Abs(total - slot.BestTotal) < 1 && (slot.Best.Stages == null || slot.Best.Stages.Count == 0)) slot.Best.Stages = b.Stages;
     }
@@ -1809,10 +1957,15 @@ if (!loadOnly && !stageOnly)
         foreach (var l in o2.GearLog.Where(x => x.Contains("같은 수령자") || x.Contains("[공격력 순위·검증]")))
             Console.WriteLine("  " + l);
         Console.WriteLine($"  [시도 기록] {trialNew}건 추가 → {System.IO.Path.GetFileName(trialPath)}");
+        // 수령 자급·공격력 순위 단계의 판정 내역 — 채택되지 않으면 빌드 로그가 버려지므로 여기서 찍는다
+        foreach (var l in o2.GearLog.Where(x => x.StartsWith("[수령 자급]") || (x.StartsWith("[공격력 순위]") && (x.Contains("채택") || x.Contains("유지")))))
+            Console.WriteLine("  " + l);
+        // 고점 빌드는 저장 판정(Offer) 전에 떠 둔다 — 표본 판정이 저장 빌드를 되살리면서 DB 영웅의 전용장비를 바꿔 꽂는다.
+        var peakSnap = peak != null ? Snap(o2, "고점") : null;
         if (stdSnap != null) { Offer(std, stdSnap, stdTotal, stdRank, Run(stdSnap)); found.Add(stdSnap); }
         if (peak != null)
         {
-            var b = Snap(o2, "고점");
+            var b = peakSnap;
             Offer(peak, b, o2.BestScore, o2.BestRankScore, Run(b));
             found.Add(b);
         }
@@ -1904,6 +2057,10 @@ List<string> DiffLines(SiegeSavedBuild a, SiegeSavedBuild b)
     sb.AppendLine($"보스: {stage.Name}");
     sb.AppendLine($"총점: {fin.Res.TotalScore:N0} (랭크 {fin.Res.RankScore:N0}) · {rep.RoundsCleared}R 클리어 · 사망 {rep.Deaths.Count}"
         + (rep.Deaths.Count > 0 ? " (" + string.Join(", ", rep.Deaths.Select(d => $"T{d.Turn} {d.AllyName}←{d.Cause} · 남은 스킬턴 {d.AllySkillTurnsLeft}")) + ")" : ""));
+    if (judgeN > 0)
+        sb.AppendLine($"추첨 평균({JUDGE_FINAL}판): {SiegeOptimizer.SampleMean(MakeCfg(fin.Party, null), fin.Party, best.Formation, fin.Plan, JUDGE_FINAL):N0}"
+            + " — 치명·약점·단일 타격 대상을 실제로 추첨한 판의 평균. 이 요일은 이 값으로 빌드를 고릅니다("
+            + (evalSampled ? $"총점은 추첨 {evalSeeds}판 평균" : "총점은 기댓값 판") + ").");
     if (other?.Best != null)
         sb.AppendLine($"{other.Name} 경로 저장 빌드: {other.BestTotal:N0} ({slot.Name} 대비 {Gap(other.BestTotal, fin.Res.TotalScore)})");
     double? tgt = slot.Route == SiegeSearchRoute.Peak ? target ?? best.TargetScore : null;
@@ -2128,6 +2285,7 @@ class Slot
     public SiegeSavedBuild Best;
     public double SavedTotal = double.NegativeInfinity, SavedRank = double.NegativeInfinity;
     public double BestTotal = double.NegativeInfinity, BestRank = double.NegativeInfinity;
+    public double BestJudge = double.NaN;   // 표본 판정 점수(추첨 평균) — 필요할 때 한 번 잰다
     public bool BestIsNew;
     public List<SiegeSavedBuild.RunDto> History = new();
 }

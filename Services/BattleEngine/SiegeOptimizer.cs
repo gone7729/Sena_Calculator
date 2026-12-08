@@ -55,6 +55,15 @@ namespace GameDamageCalculator.Services.BattleEngine
         //   시드 유지(로테 최적은 타겟 RNG에 둔감·속도). CounterattackSearchSeeds와 Max로 합쳐 적용.
         public int EvalSeeds { get; set; } = 1;
 
+        // [표본 평가] ON이고 평가 시드가 2 이상이면 채택/비교 점수(ScoreOnPlan)의 각 시드를 "치명·약점·단일 타격 대상을 실제로
+        //   추첨한 판"(CritSampleSeed = 시드 번호)으로 돌려 그 평균을 점수로 쓴다 — 시뮬 횟수는 기댓값 평균과 거의 같다(+1판).
+        //   기댓값 판은 일요일에 약점이 안 터진 타격이 친위대로 흩어지는 것을 이득으로 쳐서, 기댓값으로 고른 빌드가 추첨 판에서
+        //   무너진다(2026-12-08: 파이 수령 강제 전체 탐색 = 기댓값 13.51M · 추첨 200판 평균 6.19M · 사망 0판 0).
+        //   JudgeSamples는 공격력 순위 단계만 표본으로 판정하지만, 이 옵션은 ScoreOnPlan을 쓰는 모든 단계에 적용된다.
+        //   반환 result의 표시용 내용(기여·라운드)은 기댓값 판 한 번의 것이고 헤드라인 점수·사망 시드 수만 표본 값이다.
+        //   기본 OFF — 빔(로테 발굴)·기본 장비 탐색은 그대로 단일 시드 기댓값 판.
+        public bool EvalSampled { get; set; }
+
         // [허수아비 딜러 기어] ON이면 딜러(공격/마법/만능형)의 세트·메인부옵·전용조율을 "허수아비 단타 DPS"
         //   (스쿼드 풀버프 + 보스 HP0=잃은체력 최대)로 전수 탐색. 풀시뮬 좌표상승 프록시의 그리디·uptime 노이즈를
         //   제거하고 R3 넉 레짐을 직접 최대화. 탱·서포터는 기존 FullScore 유지. OFF면 전부 기존 동작(무회귀).
@@ -196,6 +205,18 @@ namespace GameDamageCalculator.Services.BattleEngine
         //   수령자가 갈릴 수 있음) — AtkRankVerifySkip을 켜면 생략 대상도 실제로 탐색해 결과가 달랐는지 로그에 남긴다.
         public bool AtkRankSkipEquivalent { get; set; } = true;
         public bool AtkRankVerifySkip { get; set; }
+        // 수령 자급 — 공격력 순위 (1)단계의 장비 고정 비교가 놓치는 수 (2026-12-08 유저 지적: "파이가 장비 강화를 받으면 샤오는 템에서
+        //   치확·약확을 챙겨야지"). 지금 장비는 "지금 수령자" 전제로 짜여 있어서(버프의 약확 +54에 기댄 약확 20% 샤오), 수령자만 바꿔 보면
+        //   버프를 잃은 영웅이 반쪽이 되어 항상 진다. 이 단계는 수령 순위를 강제한 채 수령 여부가 바뀌는 영웅(딜이 팀 점수의 3% 이상
+        //   달라지는 영웅)의 부옵을 치확·약확·치피·공격력% 사이에서 다시 맞추고(티어 이동 + 없는 옵션은 칸 교체), 그 장비로 순서를 다시 찾은
+        //   뒤에 현재 빌드와 비교한다. 이기면 (2)의 장비 조정(공격력 순위 실현)으로 넘긴다. AtkRankRefitMax = 다시 맞춰 볼 수령 순서 수.
+        public bool AtkRankRefitGear { get; set; }
+        public int AtkRankRefitMax { get; set; } = 4;
+        // 판정 표본 수 — 0이면 기댓값 판(ScoreOnPlan)으로 비교(기존 동작). 1 이상이면 치명·약점·단일 타격 대상을 실제로 추첨한 판의
+        //   평균(SampleMean)으로 수령 자급의 부옵 이동과 공격력 순위 단계의 채택을 판정한다. 일요일처럼 기댓값 판이 한쪽으로 치우치는
+        //   요일용: 기댓값 판은 약점이 안 터진 타격이 친위대로 흩어지는 것을 이득(크리스 쿨 감소 → 아군 쿨 감소)으로 계산해서,
+        //   약확을 버프에 기댄 빌드를 실제 판(추첨 평균 −197만)보다 높게 친다. 이때는 채택 후 기댓값 점수가 내려갈 수 있다.
+        public int JudgeSamples { get; set; }
 
         // ── 탐색 경로 (2026-11-20 유저 방침) ──
         //   정석(Standard): 기본 탐색 + 로테 다듬기 + 공격 로테·생존 보강 + 순서 편집·생존 보강. 속공 순서·공격력 순위처럼 "템 옵션을 따로 손봐야"
@@ -211,6 +232,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             SearchTankSupport = true;
             SearchStatusRing = true;
             SearchAtkRank = peak;
+            AtkRankRefitGear = peak;
             SearchActionOrder = peak;
             SearchSpeedLead = peak;
         }
@@ -1199,6 +1221,153 @@ namespace GameDamageCalculator.Services.BattleEngine
             var origGear = movable.ToDictionary(b => b, SnapGear);
             void RestoreAll() { foreach (var b in movable) PutGear(b, origGear[b]); }
 
+            // 판정 점수 — JudgeSamples > 0이면 추첨 판 평균, 아니면 기댓값 판의 랭크 점수. order = 강제할 수령 순위(null = 강제 없음).
+            //   confirm = 채택 직전 확인용(다른 추첨 시드·3배 표본) — 후보 수십 개 중 최고를 고르면 잡음이 좋게 나온 쪽이 뽑히기 쉽다.
+            int jn = Math.Max(0, config.JudgeSamples);
+            string jName = jn > 0 ? $"추첨 평균({jn}판)" : "기댓값";
+            double Judge(List<int> order, List<RotationDecision> plan, bool confirm = false)
+            {
+                config.HighestAtkAllyOrder = order;
+                try
+                {
+                    return jn > 0 ? SampleMean(config, party, formation, plan, confirm ? jn * 3 : jn, confirm ? 500_000 : 0)
+                                  : ScoreOnPlan(config, party, formation, plan).RankScore;
+                }
+                finally { config.HighestAtkAllyOrder = null; }
+            }
+            double judgeNow = double.NaN;
+
+            // (1b) 수령 자급 — AtkRankRefitGear 설명 참조.
+            var refits = new List<(List<int> Order, SiegeBattleResult R, List<RotationDecision> Plan,
+                Dictionary<BattleCharacter, List<(string Main, List<(string Stat, int Tier)> Subs)>> Gear, List<string> Steps, double J)>();
+            if (config.AtkRankRefitGear && movable.Count > 0 && cands.Count > 0)
+            {
+                string[] refitStats = { "치명타확률%", "약점공격확률%", "치명타피해%", "공격력%" };
+                string[] donorStats = { "치명타확률%", "약점공격확률%", "치명타피해%", "공격력%", "공격력" };   // 생존 부옵·속공은 건드리지 않는다
+                // 한 영웅의 부옵 수: (가) 같은 부위 안 티어 이동 (나) 도착 옵션이 없는 부위는 칸을 바꿔 넣기(+ 다른 칸에서 끌어오기).
+                IEnumerable<(string Key, string Desc, Action Do, Action Undo)> RefitMoves(BattleCharacter b)
+                {
+                    var gc = GetGearConstraints(b, config.SiegeStage, config.UnconstrainedGear);
+                    string hero = b.Character.Name;
+                    foreach (var e in b.Equipment.GetEquipments())
+                    {
+                        var pool = e.SubSlots.Where(x => donorStats.Contains(x.StatName)).ToList();
+                        foreach (string T in refitStats)
+                        {
+                            var to = pool.FirstOrDefault(x => x.StatName == T);
+                            if (to != null)
+                            {
+                                foreach (var from in pool.Where(x => x != to && x.Tier > 1))
+                                {
+                                    int mx = Math.Min(from.Tier - 1, 6 - to.Tier);
+                                    if (mx <= 0) continue;
+                                    foreach (int n in (jn > 0 ? new[] { mx, Math.Min(2, mx) } : new[] { 1, mx }).Distinct())
+                                    {
+                                        int k = n; var f = from; var t = to;
+                                        yield return ($"{hero}|{f.StatName}{f.Tier}>{T}{t.Tier}|{k}", $"{hero} {e.Name} 부옵 {f.StatName}→{T} {k}티어",
+                                            () => { f.Tier -= k; t.Tier += k; }, () => { f.Tier += k; t.Tier -= k; });
+                                    }
+                                }
+                                continue;
+                            }
+                            if (gc?.SubOptions != null && !gc.SubOptions.Contains(T)) continue;
+                            foreach (var x in pool)
+                            {
+                                string old = x.StatName; var xs = x; string tt = T;
+                                yield return ($"{hero}|ren|{old}{xs.Tier}>{tt}", $"{hero} {e.Name} 부옵 {old}({xs.Tier}티어)→{tt}",
+                                    () => xs.StatName = tt, () => xs.StatName = old);
+                                foreach (var from in pool.Where(y => y != xs && y.Tier > 1))
+                                {
+                                    int k = Math.Min(from.Tier - 1, 6 - xs.Tier);
+                                    if (k <= 0) continue;
+                                    var f = from;
+                                    yield return ($"{hero}|ren|{old}{xs.Tier}>{tt}|{f.StatName}{f.Tier}|{k}",
+                                        $"{hero} {e.Name} 부옵 {old}({xs.Tier}티어)→{tt}, {f.StatName}→{tt} {k}티어",
+                                        () => { xs.StatName = tt; f.Tier -= k; xs.Tier += k; }, () => { xs.StatName = old; f.Tier += k; xs.Tier -= k; });
+                                }
+                            }
+                        }
+                    }
+                }
+                // 판정 점수가 가장 많이 오르는 수를 하나씩 채택(추첨 평균이면 확인 표본을 통과한 것만). 더 오르지 않으면 멈춘다.
+                double Climb(List<int> order, List<RotationDecision> plan, List<BattleCharacter> focus, double cur, List<string> steps)
+                {
+                    for (int round = 0; round < 24; round++)
+                    {
+                        var seen = new HashSet<string>();
+                        var scored = new List<(double J, string Desc, Action Do, Action Undo)>();
+                        double need = cur + (jn > 0 ? Math.Abs(cur) * 0.002 : 0.5);
+                        foreach (var mv in focus.SelectMany(RefitMoves).ToList())
+                        {
+                            if (!seen.Add(mv.Key)) continue;
+                            mv.Do();
+                            double j = Judge(order, plan);
+                            mv.Undo();
+                            if (j > need) scored.Add((j, mv.Desc, mv.Do, mv.Undo));
+                        }
+                        if (scored.Count == 0) break;
+                        bool took = false;
+                        double c0 = jn > 0 ? Judge(order, plan, true) : 0;
+                        foreach (var s in scored.OrderByDescending(x => x.J).Take(jn > 0 ? 3 : 1))
+                        {
+                            s.Do();
+                            if (jn > 0 && Judge(order, plan, true) <= c0 * 1.0005) { s.Undo(); continue; }
+                            steps.Add($"{s.Desc} ({cur:N0} → {s.J:N0})");
+                            cur = s.J; took = true;
+                            break;
+                        }
+                        if (!took) break;
+                    }
+                    return cur;
+                }
+
+                var freeBase = ScoreOnPlan(config, party, formation, best.BestRotationPlan);
+                judgeNow = Judge(null, best.BestRotationPlan);
+                double teamTot = Math.Max(1, freeBase.TotalScore);
+                double DmgOf(SiegeBattleResult r, BattleCharacter b) =>
+                    r?.CharacterResults?.FirstOrDefault(x => x.CharacterName == b.Character?.Name)?.TotalDamage ?? 0;
+                // 다시 맞춰 볼 순서 = 수령자가 지금과 다른 것(같은 수령자는 한 번만), 장비 고정 강제 점수가 높은 순으로 AtkRankRefitMax개.
+                var sigs = new HashSet<(double, double)> { (freeBase.RankScore, freeBase.TotalScore) };
+                var todo = new List<(List<int> Order, List<RotationDecision> Plan, SiegeBattleResult Base)>();
+                foreach (var c in cands.OrderByDescending(c => c.R.RankScore).ThenByDescending(c => c.R.TotalScore))
+                {
+                    if (todo.Count >= config.AtkRankRefitMax) break;
+                    var fb = ForcedScore(c.Order, best.BestRotationPlan);
+                    if (!sigs.Add((fb.RankScore, fb.TotalScore))) continue;
+                    todo.Add((c.Order, c.Plan, fb));
+                }
+                foreach (var c in todo)
+                {
+                    RestoreAll();
+                    var focus = movable.Where(b => Math.Abs(DmgOf(c.Base, b) - DmgOf(freeBase, b)) >= teamTot * 0.03).ToList();
+                    if (focus.Count == 0) focus = movable.Where(b => c.Order.Contains(party.IndexOf(b))).ToList();
+                    if (focus.Count == 0) continue;
+                    var rclock = System.Diagnostics.Stopwatch.StartNew();
+                    var plan = c.Plan;
+                    double j0 = Judge(c.Order, plan), cur = j0;
+                    var steps = new List<string>();
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        int had = steps.Count;
+                        cur = Climb(c.Order, plan, focus, cur, steps);
+                        if (steps.Count == had) break;
+                        var (r2, p2) = ForcedSearch(c.Order, wScreen, new[] { plan, best.BestRotationPlan });   // 바뀐 장비에 맞는 순서
+                        if (r2 == null || p2 == null) break;
+                        double j2 = Judge(c.Order, p2);
+                        if (j2 <= cur) break;
+                        steps.Add($"순서 재탐색 ({cur:N0} → {j2:N0})");
+                        cur = j2; plan = p2;
+                    }
+                    var rr = ForcedScore(c.Order, plan);
+                    bool wins = steps.Count > 0 && cur > judgeNow + Math.Max(1, Math.Abs(judgeNow) * 0.001);
+                    best.GearLog.Add($"[수령 자급] {OrderStr(c.Order)} (대상 {string.Join("·", focus.Select(b => b.Character.Name))}): {jName} 장비 고정 {j0:N0} → 다시 맞춘 뒤 {cur:N0}"
+                        + $" · 현재 빌드 {judgeNow:N0} · 기댓값 {rr.TotalScore:N0} — {(steps.Count == 0 ? "오르는 수 없음" : wins ? "현재보다 높음 → 장비 조정으로" : "현재보다 낮음")} ({rclock.Elapsed.TotalMinutes:F1}분)");
+                    foreach (var s in steps) best.GearLog.Add($"  [수령 자급] {s}");
+                    if (wins) refits.Add((c.Order, rr, plan, movable.ToDictionary(b => b, SnapGear), steps, cur));
+                }
+                RestoreAll();
+            }
+
             // 순위 위반량(부족분 합): 강제 순서의 마지막 영웅은 나머지 전원보다, 그 앞 영웅은 "뒤 영웅이 도달해야 할 값"보다
             //   m 이상 높아야 한다. 뒤 영웅의 목표치를 기준으로 삼아야 동률(예: 1순위 후보 = 순서 밖 영웅)에서 막히지 않는다 —
             //   인접 쌍의 현재 차이만 보면 "2순위를 올리면 1순위를 넘고, 1순위만 올리는 수는 위반이 안 줄어" 한 수씩으로는 못 푼다.
@@ -1268,14 +1437,25 @@ namespace GameDamageCalculator.Services.BattleEngine
             }
 
             var trials = new List<(List<int> Order, Dictionary<BattleCharacter, List<(string Main, List<(string Stat, int Tier)> Subs)>> Gear,
-                List<string> Steps, SiegeBattleResult R, List<RotationDecision> Plan)>();
-            int attempted = 0;
-            foreach (var c in cands.Where(c => IsBetterPick(c.R.TotalScore, c.R.RankScore, best.BestScore, best.BestRankScore))
-                                   .OrderByDescending(c => c.R.RankScore).ThenByDescending(c => c.R.TotalScore))
+                List<string> Steps, SiegeBattleResult R, List<RotationDecision> Plan, bool Refit)>();
+            // 실현할 후보 = 수령 자급으로 현재를 넘은 것(다시 맞춘 장비에서 출발, 상위 2개) + 장비 고정으로도 현재보다 높은 것(기존).
+            var work = refits.OrderByDescending(x => x.J).Take(2)
+                .Select(x => (x.Order, x.R, x.Plan, Base: x.Gear, Steps0: x.Steps, Refit: true))
+                .Concat(cands.Where(c => IsBetterPick(c.R.TotalScore, c.R.RankScore, best.BestScore, best.BestRankScore))
+                    .OrderByDescending(c => c.R.RankScore).ThenByDescending(c => c.R.TotalScore)
+                    .Select(c => (c.Order, c.R, c.Plan, Base: (Dictionary<BattleCharacter, List<(string Main, List<(string Stat, int Tier)> Subs)>>)null,
+                        Steps0: (List<string>)null, Refit: false)))
+                .ToList();
+            int attempted = 0, plainTrials = 0;
+            foreach (var c in work)
             {
-                if (attempted >= 4 || trials.Count >= 2) break;
-                attempted++;
-                var steps = new List<string>();
+                if (!c.Refit)
+                {
+                    if (attempted >= 4 || plainTrials >= 2) break;
+                    attempted++;
+                }
+                if (c.Base != null) foreach (var b in movable) PutGear(b, c.Base[b]);
+                var steps = new List<string>(c.Steps0 ?? new List<string>());
                 bool ok = true, realized = false;
                 // 여유 단계별 (장비, 수 개수, 강제 없는 점수) — 강제 때 점수가 안 나와도 그중 가장 높은 단계를 쓴다.
                 var stages = new List<(Dictionary<BattleCharacter, List<(string Main, List<(string Stat, int Tier)> Subs)>> Gear, int StepCount, double Free, double Margin)>();
@@ -1358,11 +1538,53 @@ namespace GameDamageCalculator.Services.BattleEngine
                 var (fr, fp) = SearchRotationFor(config, party, formation, config.RotationBeamWidth, new[] { c.Plan, best.BestRotationPlan });
                 if (fr != null)
                 {
-                    trials.Add((c.Order, movable.ToDictionary(b => b, SnapGear), steps, fr, fp));
-                    best.GearLog.Add($"[공격력 순위] {OrderStr(c.Order)} 시도: 강제 {c.R.TotalScore:N0} → 장비 조정 {steps.Count}수(여유 {stage.Margin:0}) 후 {fr.TotalScore:N0}"
+                    trials.Add((c.Order, movable.ToDictionary(b => b, SnapGear), steps, fr, fp, c.Refit));
+                    if (!c.Refit) plainTrials++;
+                    best.GearLog.Add($"[공격력 순위] {OrderStr(c.Order)}{(c.Refit ? "(수령 자급)" : "")} 시도: 강제 {c.R.TotalScore:N0} → 장비 조정 {steps.Count}수(여유 {stage.Margin:0}) 후 {fr.TotalScore:N0}"
                         + $"{(realized ? "" : " (강제 때와 수령자가 다름)")} — {AtkStr(AllyAtks(config, best, party))}");
                 }
                 RestoreAll();
+            }
+
+            // 추첨 평균 판정(JudgeSamples > 0) — 기댓값이 아니라 실제로 추첨한 판의 평균이 오르는 시도를 채택한다(기댓값은 내려갈 수 있다).
+            if (jn > 0)
+            {
+                if (trials.Count == 0)
+                {
+                    best.GearLog.Add($"[공격력 순위] 유지 — 현재 {best.BestScore:N0}, 실현된 순위 후보 없음 ({clock.Elapsed.TotalMinutes:F1}분)");
+                    return false;
+                }
+                if (double.IsNaN(judgeNow)) judgeNow = Judge(null, best.BestRotationPlan);
+                int pickIdx = -1; double pickJ = double.NegativeInfinity;
+                for (int ti = 0; ti < trials.Count; ti++)
+                {
+                    foreach (var b in movable) PutGear(b, trials[ti].Gear[b]);
+                    double j = Judge(null, trials[ti].Plan);
+                    best.GearLog.Add($"[공격력 순위] {OrderStr(trials[ti].Order)}{(trials[ti].Refit ? "(수령 자급)" : "")}: {jName} {j:N0} (현재 {judgeNow:N0}) · 기댓값 {trials[ti].R.TotalScore:N0} (현재 {best.BestScore:N0})");
+                    if (j > pickJ) { pickJ = j; pickIdx = ti; }
+                }
+                RestoreAll();
+                var pt = trials[pickIdx];
+                bool adopt = pickJ > judgeNow * 1.003;
+                double c0 = 0, c1 = 0;
+                if (adopt)
+                {
+                    c0 = Judge(null, best.BestRotationPlan, true);
+                    foreach (var b in movable) PutGear(b, pt.Gear[b]);
+                    c1 = Judge(null, pt.Plan, true);
+                    if (c1 <= c0 * 1.002) { adopt = false; RestoreAll(); }
+                }
+                if (!adopt)
+                {
+                    best.GearLog.Add($"[공격력 순위] 유지 — {jName} 현재 {judgeNow:N0}, 최고 시도 {OrderStr(pt.Order)} {pickJ:N0}"
+                        + (c0 > 0 ? $" (확인 표본 {c0:N0} → {c1:N0}로 오르지 않음)" : "") + $" ({clock.Elapsed.TotalMinutes:F1}분)");
+                    return false;
+                }
+                best.GearLog.Add($"[공격력 순위] 채택: {OrderStr(pt.Order)} 우선{(pt.Refit ? "(수령 자급)" : "")} — {jName} {judgeNow:N0} → {pickJ:N0} (확인 표본 {c0:N0} → {c1:N0}), "
+                    + $"기댓값 {best.BestScore:N0} → {pt.R.TotalScore:N0}, {AtkStr(AllyAtks(config, best, party))} ({clock.Elapsed.TotalMinutes:F1}분)");
+                foreach (var s in pt.Steps) best.GearLog.Add($"  [공격력 순위] {s}");
+                best.BestScore = pt.R.TotalScore; best.BestRankScore = pt.R.RankScore; best.BestResult = pt.R; best.BestRotationPlan = pt.Plan;
+                return true;
             }
 
             var win = trials.OrderByDescending(t => t.R.RankScore).ThenByDescending(t => t.R.TotalScore).FirstOrDefault();
@@ -2100,6 +2322,43 @@ namespace GameDamageCalculator.Services.BattleEngine
             return new ScoreDist { Samples = samples, Tries = tries, Mean = xs.Average(), P10 = Q(0.1), P50 = Q(0.5), P90 = Q(0.9), Max = xs[samples - 1], BestOfN = emax };
         }
 
+        /// <summary>추첨 판 평균 — 치명·약점·단일 타격 대상을 실제로 추첨한 판(추첨 시드 seedOffset+1..samples)을 한 판씩 돌린 랭크 점수의 평균.
+        ///   판마다 적의 대상 선택·반격 난수(시뮬 시드)도 함께 바꾼다. 비교할 빌드끼리 같은 시드를 쓰므로 차이의 잡음이 작다.
+        ///   config.HighestAtkAllyOrder가 걸려 있으면 그 수령 순위 강제 그대로 잰다. party는 진형 번호 순, IsBackPosition이 맞춰져 있어야 한다.</summary>
+        public static double SampleMean(SiegeOptimizerConfig config, List<BattleCharacter> party, string formation,
+            List<RotationDecision> plan, int samples, int seedOffset = 0)
+        {
+            var sc = BuildSimConfig(config, party, formation);
+            sc.RotationPlan = plan;
+            double sum = 0;
+            for (int i = 1; i <= samples; i++)
+            {
+                sc.CritSampleSeed = seedOffset + i;
+                sum += new SiegeBattleSimulator(GearCompareSeed + i - 1).Simulate(sc).RankScore;
+            }
+            return sum / System.Math.Max(1, samples);
+        }
+
+        /// <summary>[도구용] 이미 완성된 빌드(파티 장비·자리·플랜)에 공격력 순위 단계(수령 자급 포함)만 돌린다 — 다시 탐색하지 않고
+        ///   저장된 빌드를 손볼 때. party의 장비를 직접 고친다. 반환 = (결과, 플랜, 로그, 채택 여부).</summary>
+        public (SiegeBattleResult R, List<RotationDecision> Plan, List<string> Log, bool Changed) RunAtkRank(SiegeOptimizerConfig config,
+            List<BattleCharacter> party, string formation, List<RotationDecision> plan)
+        {
+            int mask = 0;
+            for (int i = 0; i < party.Count; i++) if (party[i].IsBackPosition) mask |= 1 << i;
+            var start = ScoreOnPlan(config, party, formation, plan);
+            var best = new SiegeOptimizerResult
+            {
+                BestParty = party, BestFormation = formation, BestMask = mask, BestRotationPlan = plan,
+                BestScore = start.TotalScore, BestRankScore = start.RankScore, BestResult = start,
+                BestBackRow = party.Where(p => p.IsBackPosition).Select(p => p.Character.Name).ToList(),
+            };
+            _trialPhase = "공격력 순위";
+            bool changed = ApplyAtkRank(config, best, party.ToHashSet());
+            for (int i = 0; i < party.Count; i++) party[i].IsBackPosition = (mask & (1 << i)) != 0;
+            return (best.BestResult, best.BestRotationPlan, best.GearLog, changed);
+        }
+
         /// <summary>
         /// N판 기대 손질 — 유저는 평균이 아니라 "하루 N판 중 가장 잘 나온 판"을 노린다(2026-11-24 유저: 하루 5번, 치확·약확을 조금 내리고
         ///   치피·공격력을 챙기되 너무 내리면 의미 없음, 약점은 터져야 함). 평균 최대 빌드에서 출발해 딜 비중이 minShare 이상인 영웅의
@@ -2725,8 +2984,12 @@ namespace GameDamageCalculator.Services.BattleEngine
             double sumT = 0, sumR = 0;
             SiegeBattleResult first = null;
             var deathSeeds = new Dictionary<string, int>();
+            // 표본 평가: 표시용(기여·라운드)은 기댓값 판 한 번, 점수·사망 시드 수는 추첨 판 n개의 평균.
+            bool sampled = config.EvalSampled && !sc.CritSampleSeed.HasValue;
+            if (sampled) first = new SiegeBattleSimulator(GearCompareSeed).Simulate(sc);
             for (int s = 0; s < n; s++)
             {
+                if (sampled) sc.CritSampleSeed = s + 1;
                 var r = new SiegeBattleSimulator(GearCompareSeed + s).Simulate(sc);
                 sumT += r.TotalScore; sumR += r.RankScore;
                 foreach (var c in r.CharacterResults)

@@ -152,7 +152,7 @@ namespace GameDamageCalculator.Services.BattleEngine
                 SiegeStage = config.SiegeStage,
                 MaxTurns = config.MaxTurns,
                 ForceFullBuffUptime = config.ForceFullBuffUptime,
-                HighestAtkAllyOrder = config.HighestAtkAllyOrder,
+                HighestAtkAllyOrder = config.HighestAtkAllyOrder ?? ResolveForcedBuffOrder(config),
                 HighestAtkAllyOverrideCdrOnly = config.HighestAtkAllyOverrideCdrOnly,
                 InGameBuffTargeting = config.InGameBuffTargeting,
                 DiagAlliesImmortal = config.DiagAlliesImmortal,
@@ -1292,6 +1292,19 @@ namespace GameDamageCalculator.Services.BattleEngine
 
         private static double CurrentEffAtk(CharacterBattleState ally)
             => CurrentEffAtk(ally, ally.Effects.GetTotalBuffs(), out _);
+
+        /// <summary>[실험] 「공격력이 가장 높은 아군」 수령 순위를 영웅 이름으로 고정(앞 = 1순위). 탐색 중 파티 순서가 바뀌어도 따라간다.
+        ///   "이 영웅이 받는 전제로 장비까지 다시 짜면 얼마인가"를 재는 용도 — 그 순위를 장비로 실제로 만들 수 있는지는 보지 않는다.
+        ///   config.HighestAtkAllyOrder(인덱스 강제)가 있으면 그쪽이 우선. null = 끔.</summary>
+        public static List<string> DiagForcedBuffOrderNames;
+
+        private static List<int> ResolveForcedBuffOrder(SiegeBattleConfig config)
+        {
+            var names = DiagForcedBuffOrderNames;
+            if (names == null || names.Count == 0 || config.AllyParty == null) return null;
+            var idx = names.Select(n => config.AllyParty.FindIndex(p => p?.Character?.Name == n)).Where(i => i >= 0).ToList();
+            return idx.Count > 0 ? idx : null;
+        }
 
         /// <summary>"공격력이 가장 높은 아군" 순위 정렬. 강제 순위(HighestAtkAllyOrder)가 항상 최우선.
         ///   InGameBuffTargeting=true → 시전 순간 현재 공격력 순(인게임 규칙).

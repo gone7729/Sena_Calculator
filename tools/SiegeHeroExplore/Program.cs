@@ -81,6 +81,7 @@ SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation
         cfg.EnableSurvivalRings = true; cfg.RotationBeamWidth = 10; cfg.RotationMaxDepth = 36; cfg.CoordinateAscentGear = true;
         cfg.CounterattackSearchSeeds = day == "금요일" ? 10 : day == "일요일" ? 4 : 1;
         cfg.EvalSeeds = day == "일요일" ? 16 : 1;
+        cfg.EvalSampled = day == "일요일" && !args.Contains("표본평가끔");   // 일요일 정식 탐색은 추첨 판 평균으로 평가(SiegeBuildSearch와 같은 기준, 2026-12-08)
     }
     else
     {

@@ -24,6 +24,8 @@ namespace GameDamageCalculator.Services.BattleEngine
         public List<string> BackRow { get; set; } = new();
         public double Score { get; set; }
         public double RankScore { get; set; }
+        public double? SampleMean { get; set; }         // 표본 판정 점수: 추첨 판(치명·약점·단일 타격 대상) SampleCount판 평균. 표본 판정을 쓴 탐색만 기록
+        public int SampleCount { get; set; }
         public int Deaths { get; set; }
         public bool InGameBuffTargeting { get; set; }
         public string EngineHash { get; set; }
