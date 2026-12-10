@@ -80,8 +80,11 @@ SiegeOptimizerConfig Cfg(List<BattleCharacter> team, bool full, string formation
         // SiegeBatchAllDays 12초월 기본과 동일 (진형·자리 전체 탐색, 좌표상승, 권능반지)
         cfg.EnableSurvivalRings = true; cfg.RotationBeamWidth = 10; cfg.RotationMaxDepth = 36; cfg.CoordinateAscentGear = true;
         cfg.CounterattackSearchSeeds = day == "금요일" ? 10 : day == "일요일" ? 4 : 1;
-        cfg.EvalSeeds = day == "일요일" ? 16 : 1;
-        cfg.EvalSampled = day == "일요일" && !args.Contains("표본평가끔");   // 일요일 정식 탐색은 추첨 판 평균으로 평가(SiegeBuildSearch와 같은 기준, 2026-12-08)
+        // 정식 탐색은 전 요일 추첨 16판 평균으로 평가(SiegeBuildSearch와 같은 기준 — 일요일 2026-12-08, 나머지 2026-12-09 유저 승인).
+        //   `표본평가끔` = 예전 기준(일요일만 16시드 기댓값, 그 외 적 난수 1판).
+        bool sampledEval = !args.Contains("표본평가끔");
+        cfg.EvalSeeds = sampledEval || day == "일요일" ? 16 : 1;
+        cfg.EvalSampled = sampledEval;
     }
     else
     {

@@ -217,6 +217,13 @@ namespace GameDamageCalculator.Services.BattleEngine
         //   요일용: 기댓값 판은 약점이 안 터진 타격이 친위대로 흩어지는 것을 이득(크리스 쿨 감소 → 아군 쿨 감소)으로 계산해서,
         //   약확을 버프에 기댄 빌드를 실제 판(추첨 평균 −197만)보다 높게 친다. 이때는 채택 후 기댓값 점수가 내려갈 수 있다.
         public int JudgeSamples { get; set; }
+        // 부옵 다듬기 — 고점 경로의 마지막 단계. 앞 단계들이 장신구·세트·수령자·순서를 바꾸는 동안 부옵은 기본 탐색 때의 전제로 남는다
+        //   (2026-12-09 일요일: 세인 치확 108% — 초과분 8%가 그대로 남았고, 치피로 2티어 옮기면 추첨 평균 +27만·하위 10%도 상승).
+        //   딜 비중 5% 이상인 영웅의 부옵을 같은 부위 안에서 한 티어씩 옮겨 보고(치확·치피·공격력% 사이, 약확은 건드리지 않음)
+        //   탐색 점수(ScoreOnPlan)가 가장 많이 오르는 이동을 채택한다. 채택 전 확인: 다른 추첨 시드의 추첨 평균(JudgeSamples×3판,
+        //   기댓값 판정 요일은 192판)이 표본 판정 요일엔 올라야 하고, 기댓값 판정 요일엔 내려가지 않아야 한다 — 기댓값 판은 치확을 내려
+        //   생기는 "안 터진 판"의 손해(처치 실패·버프 어긋남)를 못 보기 때문. 순서는 그대로 둔다.
+        public bool SearchSubPolish { get; set; }
 
         // ── 탐색 경로 (2026-11-20 유저 방침) ──
         //   정석(Standard): 기본 탐색 + 로테 다듬기 + 공격 로테·생존 보강 + 순서 편집·생존 보강. 속공 순서·공격력 순위처럼 "템 옵션을 따로 손봐야"
@@ -233,6 +240,7 @@ namespace GameDamageCalculator.Services.BattleEngine
             SearchStatusRing = true;
             SearchAtkRank = peak;
             AtkRankRefitGear = peak;
+            SearchSubPolish = peak;
             SearchActionOrder = peak;
             SearchSpeedLead = peak;
         }
@@ -460,6 +468,12 @@ namespace GameDamageCalculator.Services.BattleEngine
                 _trialPhase = "상태이상 반지(고점)";
                 ApplyStatusRings(config, res, autoEquipped);
                 Stage("상태이상 반지(고점)");
+            }
+            if (config.SearchSubPolish && config.AutoEquip && hasRes)
+            {
+                _trialPhase = "부옵 다듬기";
+                ApplySubPolish(config, res, autoEquipped);
+                Stage("부옵 다듬기");
             }
             return res;
         }
@@ -2337,6 +2351,120 @@ namespace GameDamageCalculator.Services.BattleEngine
                 sum += new SiegeBattleSimulator(GearCompareSeed + i - 1).Simulate(sc).RankScore;
             }
             return sum / System.Math.Max(1, samples);
+        }
+
+        /// <summary>[진단] 저장된 빌드의 1타 데미지 분해 — 인게임에서 본 숫자와 대조용(SiegeBattleSimulator.EvaluateHitBreakdown).
+        ///   round 라운드의 targetName 적에게 dealerIndex 영웅이 skill을 썼을 때의 치명/약점 4조합 피해와 입력 계수.</summary>
+        public static HitBreakdown EvaluateHit(SiegeOptimizerConfig config, List<BattleCharacter> party, string formation,
+            int dealerIndex, Skill skill, int round, string targetName, double targetHpPct, IEnumerable<(int AllyIndex, SkillType Skill)> active)
+        {
+            var sc = BuildSimConfig(config, party, formation);
+            return new SiegeBattleSimulator(GearCompareSeed).EvaluateHitBreakdown(sc, dealerIndex, skill, round, targetName, targetHpPct, active);
+        }
+
+        /// <summary>[진단] 시뮬 시드(적의 대상 선택·반격·확률 효과 난수)를 seedIndex만큼 옮겨 한 판 돌린다. 탐색은 평가 시드 수(EvalSeeds)만큼만
+        ///   보므로, 저장된 빌드가 탐색에 쓴 시드에만 맞춰진 것인지 볼 때 쓴다. critSeed가 있으면 치명·약점도 그 시드로 추첨한다.</summary>
+        public static SiegeBattleResult EvaluateBuildSeed(SiegeOptimizerConfig config, List<BattleCharacter> party, string formation,
+            List<RotationDecision> plan, int seedIndex, int? critSeed = null)
+        {
+            var sc = BuildSimConfig(config, party, formation);
+            sc.RotationPlan = plan;
+            if (critSeed.HasValue) sc.CritSampleSeed = critSeed;
+            return new SiegeBattleSimulator(GearCompareSeed + seedIndex).Simulate(sc);
+        }
+
+        /// <summary>부옵 다듬기 — SiegeOptimizerConfig.SearchSubPolish 설명 참조. best의 장비(부옵 티어)를 직접 고친다. 반환 = 채택 여부.</summary>
+        private bool ApplySubPolish(SiegeOptimizerConfig config, SiegeOptimizerResult best, HashSet<BattleCharacter> autoEquipped,
+            int maxRounds = 12, double minShare = 0.05)
+        {
+            var party = best.BestParty; string formation = best.BestFormation; var plan = best.BestRotationPlan;
+            if (party == null || plan == null || plan.Count == 0) return false;
+            for (int i = 0; i < party.Count; i++) party[i].IsBackPosition = (best.BestMask & (1 << i)) != 0;
+            var cur = ScoreOnPlan(config, party, formation, plan);
+            double total = Math.Max(1, cur.TotalScore);
+            var heroes = party.Where(b => autoEquipped.Contains(b) && b.Equipment != null
+                && (cur.CharacterResults.FirstOrDefault(c => c.CharacterName == b.Character.Name)?.TotalDamage ?? 0) / total >= minShare).ToList();
+            if (heroes.Count == 0) return false;
+            string[] stats = { "치명타확률%", "치명타피해%", "공격력%" };
+            var pairs = stats.SelectMany(f => stats.Where(t => t != f).Select(t => (From: f, To: t))).ToList();
+            string[] partName = { "무기1", "무기2", "방어구1", "방어구2" };
+            int jn = Math.Max(0, config.JudgeSamples);
+            int cn = jn > 0 ? jn * 3 : 192;
+            double Confirm() => SampleMean(config, party, formation, plan, cn, 500_000);
+            double confCur = double.NaN;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double start = cur.TotalScore;
+            bool changed = false;
+            for (int round = 1; round <= maxRounds; round++)
+            {
+                var cands = new List<(double Rank, double Total, Models.SubStatSlot A, Models.SubStatSlot B, string Desc)>();
+                int tried = 0;
+                foreach (var h in heroes)
+                {
+                    var eqs = h.Equipment.GetEquipments().ToList();
+                    for (int ei = 0; ei < eqs.Count; ei++)
+                        foreach (var (f, t) in pairs)
+                        {
+                            var a = eqs[ei].SubSlots.FirstOrDefault(x => x.StatName == f && x.Tier > 1);
+                            var b = eqs[ei].SubSlots.FirstOrDefault(x => x.StatName == t && x.Tier < 6);
+                            if (a == null || b == null) continue;
+                            a.Tier--; b.Tier++;
+                            var r = ScoreOnPlan(config, party, formation, plan);
+                            a.Tier++; b.Tier--;
+                            tried++;
+                            if (r.RankScore > cur.RankScore * 1.0003)
+                                cands.Add((r.RankScore, r.TotalScore, a, b, $"{h.Character.Name} {(ei < partName.Length ? partName[ei] : $"부위{ei + 1}")} {f} → {t}"));
+                        }
+                }
+                if (cands.Count == 0)
+                {
+                    best.GearLog.Add($"[부옵 다듬기] {round}회차: 후보 {tried}개 — 더 오르는 이동 없음 ({clock.Elapsed.TotalMinutes:F1}분)");
+                    break;
+                }
+                if (double.IsNaN(confCur)) confCur = Confirm();
+                bool took = false;
+                foreach (var c in cands.OrderByDescending(x => x.Rank).ThenByDescending(x => x.Total).Take(3))
+                {
+                    c.A.Tier--; c.B.Tier++;
+                    double cf = Confirm();
+                    bool ok = jn > 0 ? cf > confCur * 1.0003 : cf >= confCur * 0.9997;
+                    if (!ok)
+                    {
+                        c.A.Tier++; c.B.Tier--;
+                        best.GearLog.Add($"[부옵 다듬기] {round}회차: {c.Desc} — 탐색 점수 {cur.TotalScore:N0} → {c.Total:N0}이지만 확인 추첨 평균({cn}판) {confCur:N0} → {cf:N0}라 버림");
+                        continue;
+                    }
+                    var r = ScoreOnPlan(config, party, formation, plan);
+                    best.GearLog.Add($"[부옵 다듬기] {round}회차 채택: {c.Desc} 1티어 — {cur.TotalScore:N0} → {r.TotalScore:N0} (확인 추첨 평균 {cn}판 {confCur:N0} → {cf:N0}) · 후보 {tried}개 ({clock.Elapsed.TotalMinutes:F1}분)");
+                    cur = r; confCur = cf; took = true; changed = true;
+                    break;
+                }
+                if (!took) break;
+            }
+            if (changed)
+            {
+                best.GearLog.Add($"[부옵 다듬기] {start:N0} → {cur.TotalScore:N0}");
+                best.BestResult = cur; best.BestScore = cur.TotalScore; best.BestRankScore = cur.RankScore;
+            }
+            return changed;
+        }
+
+        /// <summary>[도구용] 이미 완성된 빌드(파티 장비·자리·플랜)에 부옵 다듬기 단계만 돌린다. party의 장비를 직접 고친다.
+        ///   반환 = (결과, 로그, 채택 여부).</summary>
+        public (SiegeBattleResult R, List<string> Log, bool Changed) RunSubPolish(SiegeOptimizerConfig config,
+            List<BattleCharacter> party, string formation, List<RotationDecision> plan)
+        {
+            int mask = 0;
+            for (int i = 0; i < party.Count; i++) if (party[i].IsBackPosition) mask |= 1 << i;
+            var start = ScoreOnPlan(config, party, formation, plan);
+            var best = new SiegeOptimizerResult
+            {
+                BestParty = party, BestFormation = formation, BestMask = mask, BestRotationPlan = plan,
+                BestScore = start.TotalScore, BestRankScore = start.RankScore, BestResult = start,
+            };
+            _trialPhase = "부옵 다듬기";
+            bool changed = ApplySubPolish(config, best, party.ToHashSet());
+            return (best.BestResult, best.GearLog, changed);
         }
 
         /// <summary>[도구용] 이미 완성된 빌드(파티 장비·자리·플랜)에 공격력 순위 단계(수령 자급 포함)만 돌린다 — 다시 탐색하지 않고

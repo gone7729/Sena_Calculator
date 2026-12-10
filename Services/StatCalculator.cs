@@ -497,6 +497,25 @@ namespace GameDamageCalculator.Services
         /// 활성 세트 전부의 보너스 합. 2+2세트면 두 세트의 2세트 효과가 모두 붙는다.
         /// EquipSets가 지정되면 그것을, 아니면 레거시 단일 세트(EquipSetName/Count)를 쓴다.
         /// </summary>
+        /// <summary>장비 4부위만으로 맞춘 치명·약점 수치: 영웅 기본 + 초월 + 세트 + 장비 메인옵·부옵.
+        ///   장신구·전용장비·패시브·버프는 뺀다 — 리포트에서 "장비로 얼마를 챙겼나"를 보여 주는 용도.</summary>
+        public BaseStatSet GearOnlyCritWeak(Character character, int transcendLevel, EquipmentLoadout loadout)
+        {
+            var c = character?.GetBaseStats() ?? new BaseStatSet();
+            var t = character?.GetTranscendStats(transcendLevel) ?? new BaseStatSet();
+            var e = GetEquipmentStats(loadout?.GetEquipments());
+            var st = new BaseStatSet();
+            foreach (var set in loadout?.GetActiveSets() ?? new List<EquipmentSet>())
+                st.Add(GetSetBonus(set?.SetName, set?.PieceCount ?? 0));
+            return new BaseStatSet
+            {
+                Cri = c.Cri + t.Cri + st.Cri + e.MainStats.Cri + e.SubStats.Cri,
+                Cri_Dmg = c.Cri_Dmg + t.Cri_Dmg + st.Cri_Dmg + e.MainStats.Cri_Dmg + e.SubStats.Cri_Dmg,
+                Wek = c.Wek + t.Wek + st.Wek + e.MainStats.Wek + e.SubStats.Wek,
+                Wek_Dmg = c.Wek_Dmg + t.Wek_Dmg + st.Wek_Dmg,
+            };
+        }
+
         private BaseStatSet GetSetBonus(StatCalculationInput input)
         {
             BaseStatSet total = new BaseStatSet();
