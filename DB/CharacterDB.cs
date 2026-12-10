@@ -6763,7 +6763,7 @@ namespace GameDamageCalculator.Database
                         LevelData = new Dictionary<int, SkillLevelData>
                         {
                             { 0, new SkillLevelData {
-                                TargetCount = 1,
+                                TargetCount = 5,   // 불나비는 5인기(유저 확인 2026-12-09), 비화선이 1인기
                                 AtkCount = 1,
                                 Cooldown = 88,
                                 Ratio = 130,
@@ -6775,7 +6775,7 @@ namespace GameDamageCalculator.Database
                                 Effect = ""
                                 } },
                             { 1, new SkillLevelData {
-                                TargetCount = 1,
+                                TargetCount = 5,   // 불나비는 5인기(유저 확인 2026-12-09), 비화선이 1인기
                                 AtkCount = 1,
                                 Cooldown = 88,
                                 Ratio = 155,

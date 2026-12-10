@@ -1297,6 +1297,8 @@ namespace GameDamageCalculator.Services.BattleEngine
         ///   "이 영웅이 받는 전제로 장비까지 다시 짜면 얼마인가"를 재는 용도 — 그 순위를 장비로 실제로 만들 수 있는지는 보지 않는다.
         ///   config.HighestAtkAllyOrder(인덱스 강제)가 있으면 그쪽이 우선. null = 끔.</summary>
         public static List<string> DiagForcedBuffOrderNames;
+        /// <summary>[비교] true = 보스취약(펫 등)을 1·2라운드 몹에도 적용하던 이전 동작.</summary>
+        public static bool DiagBossVulnOnMobs;
 
         private static List<int> ResolveForcedBuffOrder(SiegeBattleConfig config)
         {
@@ -1381,7 +1383,10 @@ namespace GameDamageCalculator.Services.BattleEngine
                 DefReduction = debuffs.Def_Reduction,
                 DmgTakenIncrease = debuffs.GetEffectiveDmgTakenIncrease(character.AttackType),
                 Vulnerability = debuffs.Vulnerability,
-                BossVulnerability = debuffs.Boss_Vulnerability,
+                // 보스 받는 피해 증가(윈디 등)는 보스 취급 대상에만 — 1·2라운드 몹(룩·챈슬러)은 보스가 아니다.
+                //   실측(2026-12-09 유저, 수요일 R2): 데이지 불나비(5인기) 치명 1,168(룩)·치명+약점 2,222(챈슬러) = 5인 감쇄 90%만 적용된 값(×0.1).
+                //   이전에는 몹에도 보스취약 30이 더해져 1+(30−90)/100 = 0.4배로 4배 과대였다. DiagBossVulnOnMobs = 이전 동작.
+                BossVulnerability = target.IsBoss || DiagBossVulnOnMobs ? debuffs.Boss_Vulnerability : 0,
                 IsCritical = true,
                 IsWeakpoint = true,
                 // 조건부 추가피해의 발동 조건을 실제 전투 상태로 판정 (조건 미입력 스킬은 항상 true).
